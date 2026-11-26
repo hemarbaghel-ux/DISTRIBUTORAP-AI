@@ -1,0 +1,6 @@
+{
+  "name": "DistributorAP AI",
+  "description": "Accounts payable document ingestion, exact-decimal structured extraction, source-evidence review workbench, and deterministic three-way matching for wholesale distributors.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
