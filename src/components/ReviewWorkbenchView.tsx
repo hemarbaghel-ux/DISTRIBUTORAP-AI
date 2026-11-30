@@ -70,6 +70,10 @@ export function ReviewWorkbenchView({
   const [isDeciding, setIsDeciding] = useState(false);
   const [isSearchingVendor, setIsSearchingVendor] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [shadowGroundTruthJson, setShadowGroundTruthJson] = useState<string>('');
+  const [shadowDocIdInput, setShadowDocIdInput] = useState<string>('');
+  const [shadowEvalNote, setShadowEvalNote] = useState<string | null>(null);
+  const [reviewStartedAt] = useState<number>(() => Date.now());
 
   useEffect(() => {
     setDraft(doc.extraction);
@@ -1121,6 +1125,127 @@ export function ReviewWorkbenchView({
                 </button>
               </div>
             </div>
+
+            <details className="mt-4 border border-slate-200 rounded-md bg-slate-50/70 p-3 text-xs">
+              <summary className="cursor-pointer font-semibold text-slate-700 select-none">
+                Shadow Pilot Evaluation &amp; Ground-Truth Comparison (Non-Posting)
+              </summary>
+              <div className="mt-3 space-y-3 text-slate-700">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white border border-slate-200 rounded p-2.5">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Raw AI Snapshot</div>
+                    <div className="font-medium truncate">
+                      {doc.originalSnapshot ? `${doc.originalSnapshot.modelUsed} (${doc.originalSnapshot.lineItems.length} lines)` : 'Unavailable'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Human Edits (Disagreements)</div>
+                    <div className="font-medium">{originalAiDiffs.length} header/line diff(s)</div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Deterministic Outcome</div>
+                    <div className="font-medium">
+                      {liveValidation.recommendedStatus} ({liveValidation.mathVerified ? 'math OK' : 'math issue'})
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Session Review Time</div>
+                    <div className="font-medium">{Math.max(1, Math.round((Date.now() - reviewStartedAt) / 1000))}s</div>
+                  </div>
+                </div>
+
+                {isAuthenticated && authToken && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={shadowDocIdInput}
+                        onChange={(e) => setShadowDocIdInput(e.target.value)}
+                        placeholder="Shadow Doc ID (e.g. SDOC-xxxxxx)"
+                        className="h-8 px-2.5 text-xs bg-white border border-slate-200 rounded w-56"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!shadowDocIdInput.trim()) {
+                            setShadowEvalNote('Enter a Shadow Doc ID from /shadow-pilot/ingest.');
+                            return;
+                          }
+                          try {
+                            const parsedOverride = shadowGroundTruthJson.trim()
+                              ? JSON.parse(shadowGroundTruthJson)
+                              : null;
+                            const payloadGt = parsedOverride ?? {
+                              vendorName: draft.vendorName,
+                              vendorTaxId: draft.vendorTaxId,
+                              documentNumber: draft.documentNumber,
+                              poReference: draft.poReference,
+                              documentDate: draft.documentDate,
+                              dueDate: draft.dueDate,
+                              currency: draft.currency,
+                              subtotal: draft.subtotal,
+                              taxAmount: draft.taxAmount,
+                              shippingAmount: draft.shippingAmount,
+                              discountAmount: draft.discountAmount,
+                              totalAmount: draft.totalAmount,
+                              mathVerified: liveValidation.mathVerified,
+                              lineItems: draft.lineItems.map((l) => ({
+                                lineNumber: l.lineNumber,
+                                vendorSku: l.vendorSku ?? '',
+                                normalizedSku: normalizeSku(l.normalizedSku ?? l.vendorSku) ?? '',
+                                description: l.description,
+                                quantity: l.quantity,
+                                rawUom: l.rawUom ?? 'EA',
+                                normalizedUom: normalizeUom(l.normalizedUom ?? l.rawUom).normalized,
+                                unitPrice: l.unitPrice,
+                                lineTotal: l.lineTotal,
+                              })),
+                              workload: {
+                                reviewerEmail: 'reviewer@authorized-pilot',
+                                reviewedAt: new Date().toISOString(),
+                                humanReviewDurationMs: Math.max(1000, Date.now() - reviewStartedAt),
+                                exceptionResolutionDurationMs: liveValidation.mathVerified ? 0 : Math.max(1000, Date.now() - reviewStartedAt),
+                                notes: auditReason || 'Verified via ReviewWorkbenchView',
+                              },
+                            };
+                            const resp = await fetch(
+                              `/api/orgs/${organizationId}/shadow-pilot/documents/${encodeURIComponent(shadowDocIdInput.trim())}/ground-truth`,
+                              {
+                                method: 'PUT',
+                                headers: {
+                                  'Content-Type': 'application/json',
+                                  Authorization: `Bearer ${authToken}`,
+                                },
+                                body: JSON.stringify({
+                                  humanGroundTruth: payloadGt,
+                                  correctedExtraction: draft,
+                                }),
+                              },
+                            );
+                            const json = await resp.json();
+                            if (!resp.ok) throw new Error(json.error || 'Failed to save shadow ground truth.');
+                            setShadowEvalNote(`Saved ground truth for ${shadowDocIdInput.trim()} (raw AI snapshot preserved).`);
+                          } catch (err) {
+                            setShadowEvalNote(err instanceof Error ? err.message : 'Failed to save shadow ground truth.');
+                          }
+                        }}
+                        className="px-3 py-1.5 bg-slate-800 text-white rounded text-xs hover:bg-slate-700"
+                      >
+                        Record Shadow Ground Truth
+                      </button>
+                    </div>
+                    <textarea
+                      value={shadowGroundTruthJson}
+                      onChange={(e) => setShadowGroundTruthJson(e.target.value)}
+                      placeholder="Optional raw JSON override for human-verified ground truth (leave blank to establish from current verified reviewer fields)"
+                      rows={2}
+                      className="w-full p-2 text-[11px] font-mono bg-white border border-slate-200 rounded"
+                    />
+                    {shadowEvalNote && <div className="text-[11px] text-slate-600">{shadowEvalNote}</div>}
+                  </div>
+                )}
+              </div>
+            </details>
           </section>
         </div>
       </div>

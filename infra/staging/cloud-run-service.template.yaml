@@ -1,0 +1,134 @@
+# DistributorAP AI — Cloud Run Staging Service Template (PREPARATION ONLY)
+# Target Project: distributorap-ai (Project Number: 1040942213871, Region: asia-southeast1)
+# Do NOT apply or deploy until billing is linked, APIs are enabled, and Secret Manager values exist.
+#
+# Never place passwords, API keys, or OAuth secrets inline in this YAML.
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: distributorap-staging-api
+  labels:
+    cloud.googleapis.com/location: asia-southeast1
+    app: distributorap-ai
+    environment: staging
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/launch-stage: GA
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "3"
+        run.googleapis.com/cloudsql-instances: "distributorap-ai:asia-southeast1:distributorap-staging-pg18"
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/cpu-throttling: "true"
+    spec:
+      serviceAccountName: distributorap-staging-run@distributorap-ai.iam.gserviceaccount.com
+      containerConcurrency: 20
+      timeoutSeconds: 180
+      containers:
+        - name: api
+          image: asia-southeast1-docker.pkg.dev/distributorap-ai/distributorap-staging/api:<IMAGE_TAG>
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: EXPECTED_GCP_PROJECT_ID
+              value: "distributorap-ai"
+            - name: FIREBASE_PROJECT_ID
+              value: "distributorap-ai"
+            - name: REQUIRE_STRICT_FIREBASE_REVOCATION
+              value: "true"
+            - name: STORAGE_BACKEND
+              value: "gcs"
+            - name: ALLOW_LOCAL_STORAGE_FALLBACK
+              value: "false"
+            - name: GCS_BUCKET_NAME
+              value: "distributorap-staging-docs-1040942213871"
+            - name: GCS_BUCKET_LOCATION
+              value: "asia-southeast1"
+            - name: GCS_PROJECT_ID
+              value: "distributorap-ai"
+            - name: DOCUMENT_RETENTION_DAYS
+              value: "2555"
+            - name: SQL_HOST
+              value: "/cloudsql/distributorap-ai:asia-southeast1:distributorap-staging-pg18"
+            - name: SQL_PORT
+              value: "5432"
+            - name: SQL_DB_NAME
+              value: "distributorap_staging"
+            - name: SQL_USER
+              value: "ai_studio_app_user"
+            - name: SQL_SSL_MODE
+              value: "disable"
+            - name: SQL_POOL_MAX
+              value: "10"
+            - name: SQL_STATEMENT_TIMEOUT_MS
+              value: "30000"
+            - name: SQL_QUERY_TIMEOUT_MS
+              value: "30000"
+            - name: SQL_IDLE_IN_TRANSACTION_TIMEOUT_MS
+              value: "60000"
+            - name: GEMINI_TIMEOUT_MS
+              value: "35000"
+            - name: GEMINI_TOTAL_TIMEOUT_MS
+              value: "75000"
+            - name: GEMINI_FALLBACK_MODEL
+              value: "gemini-3.1-flash-lite"
+            - name: JOB_PROCESSING_TIMEOUT_MS
+              value: "90000"
+            - name: ORG_DAILY_INGEST_LIMIT
+              value: "200"
+            - name: ORG_DAILY_TOKEN_BUDGET
+              value: "500000"
+            - name: CLOUD_TASKS_QUEUE_PATH
+              value: "projects/distributorap-ai/locations/asia-southeast1/queues/distributorap-staging-jobs"
+            - name: CLOUD_TASKS_HANDLER_URL
+              value: "<CLOUD_RUN_HTTPS_URL>"
+            - name: APPROVED_CLOUD_SQL_BACKEND
+              value: "true"
+            - name: SHADOW_BACKUP_VERIFIED_AT
+              value: ""
+            - name: SHADOW_MONITORING_CONFIGURED
+              value: "false"
+            - name: INCIDENT_RESPONSE_CONTACT
+              value: "<ONCALL_EMAIL>"
+            # Secret Manager references (Option A Built-In DB Auth + API Keys)
+            - name: SQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: distributorap-staging-sql-password
+                  key: latest
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: distributorap-staging-gemini-api-key
+                  key: latest
+            - name: WORKER_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: distributorap-staging-worker-secret
+                  key: latest

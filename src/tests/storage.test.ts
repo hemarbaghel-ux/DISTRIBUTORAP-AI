@@ -247,7 +247,7 @@ test('GcsStorageBackend enforces private org paths, ifGenerationMatch: 0, V4 sig
   assert.match(health.detail ?? '', /publicAccessPrevention=enforced/);
 });
 
-test('createConfiguredStorageBackend refuses local fallback in production without explicit override', () => {
+test('createConfiguredStorageBackend refuses local fallback in production even if ALLOW_LOCAL_STORAGE_FALLBACK is true', () => {
   const prevEnv = process.env.NODE_ENV;
   const prevBucket = process.env.GCS_BUCKET_NAME;
   const prevAllow = process.env.ALLOW_LOCAL_STORAGE_FALLBACK;
@@ -260,9 +260,18 @@ test('createConfiguredStorageBackend refuses local fallback in production withou
       () => createConfiguredStorageBackend(),
       (err: unknown) => err instanceof StorageError && err.code === 'STORAGE_CONFIG_ERROR',
     );
+
+    process.env.ALLOW_LOCAL_STORAGE_FALLBACK = 'true';
+    assert.throws(
+      () => createConfiguredStorageBackend(),
+      (err: unknown) => err instanceof StorageError && err.code === 'STORAGE_CONFIG_ERROR',
+    );
   } finally {
-    process.env.NODE_ENV = prevEnv;
+    if (prevEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevEnv;
     if (prevBucket !== undefined) process.env.GCS_BUCKET_NAME = prevBucket;
+    else delete process.env.GCS_BUCKET_NAME;
     if (prevAllow !== undefined) process.env.ALLOW_LOCAL_STORAGE_FALLBACK = prevAllow;
+    else delete process.env.ALLOW_LOCAL_STORAGE_FALLBACK;
   }
 });

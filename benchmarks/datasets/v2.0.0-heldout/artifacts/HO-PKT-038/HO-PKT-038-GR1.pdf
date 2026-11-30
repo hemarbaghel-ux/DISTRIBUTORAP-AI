@@ -1,0 +1,70 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1203 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(GOODS RECEIPT / PACKING SLIP [WHOLESALE B2B]                 Page 1 of 1) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(Supplier: Delta Metrology Sensors Co. | Tax ID: 95-1208473) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(From: 780 Calibration Pkwy, Austin, TX 78758) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(Bill/Ship To: Midwest Meridian Industrial Group \(4500 Freight Terminal Pkwy, Indianapolis, IN 46241\)) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(Doc#: HO-GR-802-A   PO Ref: HO-PO-802   Date: 2026-11-17   Due: N/A   Curr: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(#   SKU            Description                Qty     UOM   Status) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+( 1  BTP-PALLET-4840    Heat-Treated GMA Wood Pa      18 BDL  [RECEIVED]) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+(Received By Warehouse Clerk \(Verified Dock Count\). Quantities reflect actual delivery.) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+(==============================================================================) Tj
+ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000183 00000 n 
+0000000256 00000 n 
+0000000392 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1647
+%%EOF

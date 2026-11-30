@@ -20,6 +20,79 @@ const SUPPORTED_MIMES = new Set([
 ]);
 
 const MAX_BYTES = 15 * 1024 * 1024;
+const CLIENT_EXTRACTION_TIMEOUT_MS = 95_000;
+
+interface StructuredIngestError {
+  title: string;
+  message: string;
+  retryable?: boolean;
+  requestId?: string;
+  attempts?: number;
+}
+
+function mapApiErrorToUi(
+  status: number,
+  data: {
+    error?: string;
+    code?: string;
+    errorCategory?: string;
+    retryable?: boolean;
+    requestId?: string;
+    attempts?: number;
+  },
+): StructuredIngestError {
+  const category = data.errorCategory;
+  const base = {
+    retryable: data.retryable,
+    requestId: data.requestId,
+    attempts: data.attempts,
+  };
+
+  if (category === 'INVALID_DOCUMENT' || status === 400 || status === 413) {
+    return {
+      title: 'Invalid Document',
+      message: data.error || 'The uploaded file failed document validation.',
+      ...base,
+    };
+  }
+  if (category === 'INVALID_CREDENTIALS') {
+    return {
+      title: 'Invalid API Credentials',
+      message:
+        data.error ||
+        'Server Gemini credentials are missing or invalid. Please check server configuration.',
+      ...base,
+    };
+  }
+  if (category === 'MODEL_UNAVAILABLE' || category === 'MODEL_TIMEOUT' || status === 503 || status === 504) {
+    return {
+      title: 'Temporary Model Unavailability',
+      message:
+        data.error ||
+        'The extraction model is temporarily unavailable or timed out. Please retry in a moment.',
+      ...base,
+    };
+  }
+  if (category === 'QUOTA_EXHAUSTED' || status === 429) {
+    return {
+      title: 'API Quota Exhausted',
+      message: data.error || 'API rate limit or quota exceeded. Please retry shortly.',
+      ...base,
+    };
+  }
+  if (category === 'INVALID_MODEL_OUTPUT' || category === 'VALIDATION_FAILED') {
+    return {
+      title: 'Extraction Validation Failure',
+      message: data.error || 'The model returned malformed or unvalidatable extraction output.',
+      ...base,
+    };
+  }
+  return {
+    title: 'Internal Server Failure',
+    message: data.error || 'Unexpected server error while processing document.',
+    ...base,
+  };
+}
 
 /**
  * Generates a genuine, minimal standards-compliant PDF 1.4 binary containing a realistic
@@ -83,12 +156,17 @@ export function IngestDocumentModal({
 }: IngestDocumentModalProps) {
   const [documentType, setDocumentType] = useState<DocumentType>('invoice');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<StructuredIngestError | null>(null);
   const [processingStage, setProcessingStage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const activeAbortRef = useRef<AbortController | null>(null);
 
   if (!isOpen) return null;
+
+  const setSimpleError = (title: string, message: string) => {
+    setErrorDetails({ title, message });
+  };
 
   const validateSelectedFile = (file: File): string | null => {
     if (file.size === 0) {
@@ -110,7 +188,7 @@ export function IngestDocumentModal({
     const samplePdf = buildSampleWholesaleInvoicePdf();
     setDocumentType('invoice');
     setSelectedFile(samplePdf);
-    setErrorMessage(null);
+    setErrorDetails(null);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -122,30 +200,40 @@ export function IngestDocumentModal({
     const err = validateSelectedFile(file);
     if (err) {
       setSelectedFile(null);
-      setErrorMessage(err);
+      setSimpleError('Invalid Document', err);
       return;
     }
     setSelectedFile(file);
-    setErrorMessage(null);
+    setErrorDetails(null);
+  };
+
+  const handleClose = () => {
+    activeAbortRef.current?.abort();
+    activeAbortRef.current = null;
+    onClose();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
+    setErrorDetails(null);
 
     if (!selectedFile) {
-      setErrorMessage('Please select a PDF, PNG, JPG, or JPEG file first.');
+      setSimpleError('Invalid Document', 'Please select a PDF, PNG, JPG, or JPEG file first.');
       return;
     }
 
     const validationErr = validateSelectedFile(selectedFile);
     if (validationErr) {
-      setErrorMessage(validationErr);
+      setSimpleError('Invalid Document', validationErr);
       return;
     }
 
     setIsSubmitting(true);
     setProcessingStage('Validating file signature & preserving immutable original…');
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), CLIENT_EXTRACTION_TIMEOUT_MS);
+
     try {
       const formData = new FormData();
       formData.append('file', selectedFile);
@@ -157,10 +245,13 @@ export function IngestDocumentModal({
           method: 'POST',
           headers: { Authorization: `Bearer ${authToken}` },
           body: formData,
+          signal: controller.signal,
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(data.error || 'Document ingestion failed.');
+          setErrorDetails(mapApiErrorToUi(res.status, data));
+          setProcessingStage(null);
+          return;
         }
         onDocumentIngested(data.document as DocumentRecord);
       } else {
@@ -169,11 +260,14 @@ export function IngestDocumentModal({
         const res = await fetch('/api/ai/analyze-document', {
           method: 'POST',
           body: formData,
+          signal: controller.signal,
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           URL.revokeObjectURL(objectPreviewUrl);
-          throw new Error(data.error || 'Document extraction failed.');
+          setErrorDetails(mapApiErrorToUi(res.status, data));
+          setProcessingStage(null);
+          return;
         }
 
         const now = new Date().toISOString();
@@ -201,9 +295,23 @@ export function IngestDocumentModal({
       setProcessingStage(null);
       onClose();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unexpected ingestion error.');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setErrorDetails({
+          title: 'Temporary Model Unavailability',
+          message:
+            'The extraction request timed out or was cancelled before the server finished. Please retry.',
+          retryable: true,
+        });
+      } else {
+        setSimpleError(
+          'Internal Server Failure',
+          err instanceof Error ? err.message : 'Unexpected ingestion error.',
+        );
+      }
       setProcessingStage(null);
     } finally {
+      window.clearTimeout(timeoutId);
+      activeAbortRef.current = null;
       setIsSubmitting(false);
     }
   };
@@ -227,7 +335,7 @@ export function IngestDocumentModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close ingest document modal"
             className="p-1.5 text-slate-500 hover:text-slate-900 rounded hover:bg-slate-100 transition-colors"
           >
@@ -330,23 +438,38 @@ export function IngestDocumentModal({
             </div>
           )}
 
-          {errorMessage && (
+          {errorDetails && (
             <div
               role="alert"
-              className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md"
+              className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md space-y-1"
             >
-              {errorMessage}
+              <p className="font-semibold">{errorDetails.title}</p>
+              <p>{errorDetails.message}</p>
+              {(errorDetails.requestId || errorDetails.attempts !== undefined || errorDetails.retryable !== undefined) && (
+                <p className="text-[11px] font-mono text-red-700/90">
+                  {[
+                    errorDetails.retryable !== undefined
+                      ? errorDetails.retryable
+                        ? 'Retryable'
+                        : 'Non-retryable'
+                      : null,
+                    errorDetails.attempts !== undefined ? `Attempts: ${errorDetails.attempts}` : null,
+                    errorDetails.requestId ? `Req: ${errorDetails.requestId.slice(0, 8)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
             </div>
           )}
 
           <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200">
             <button
               type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
+              onClick={handleClose}
               className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors"
             >
-              Cancel
+              {isSubmitting ? 'Cancel Request' : 'Cancel'}
             </button>
             <button
               type="submit"

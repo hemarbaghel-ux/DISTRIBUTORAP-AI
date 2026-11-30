@@ -1,0 +1,2230 @@
+{
+  "runId": "live-gemini-v2",
+  "datasetVersion": "1.0.0",
+  "mode": "live_gemini",
+  "startedAt": "2026-11-27T10:32:59.498Z",
+  "finishedAt": "2026-11-27T10:34:12.107Z",
+  "budgetConfig": {
+    "maxApiCalls": 6,
+    "maxTokens": 200000,
+    "budgetStoppedEarly": false
+  },
+  "totals": {
+    "documentsInDataset": 6,
+    "documentsAttempted": 6,
+    "documentsSucceeded": 6,
+    "documentsFailed": 0,
+    "documentsSkippedBudget": 0,
+    "humanReviewRequiredCount": 6,
+    "humanReviewRate": 1,
+    "falseAutoApprovals": 0,
+    "financialReconciliationMatches": 6,
+    "financialReconciliationRate": 1
+  },
+  "modelAndApiMetrics": {
+    "modelsUsed": {
+      "gemini-3.1-flash-lite": 6
+    },
+    "fallbackInvocations": 6,
+    "totalLatencyMs": 72533,
+    "avgLatencyMs": 12089,
+    "p50LatencyMs": 5891,
+    "p95LatencyMs": 42397,
+    "totalPromptTokens": 7062,
+    "totalOutputTokens": 8459,
+    "totalThoughtsTokens": 0,
+    "totalCachedTokens": 643,
+    "totalTokensConsumed": 15521,
+    "failedApiRequestsByCode": {}
+  },
+  "calibrationObservation": {
+    "note": "Model-reported confidence is an uncalibrated self-estimate and is never used as proof of extraction accuracy or auto-approval eligibility.",
+    "avgReportedConfidenceOnSucceeded": 0.9931666666666668,
+    "overallNormalizedFieldAccuracy": 1,
+    "highConfidenceWithFieldErrorsCount": 0
+  },
+  "fieldAccuracy": [
+    {
+      "field": "vendorName",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "vendorTaxId",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "documentNumber",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "poReference",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "documentDate",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "dueDate",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "currency",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "subtotal",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "taxAmount",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "shippingAmount",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "discountAmount",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    },
+    {
+      "field": "totalAmount",
+      "totalEvaluated": 6,
+      "exactMatches": 6,
+      "normalizedMatches": 6,
+      "missingCount": 0,
+      "exactAccuracy": 1,
+      "normalizedAccuracy": 1
+    }
+  ],
+  "lineItemAccuracy": {
+    "totalExpectedLines": 27,
+    "totalExtractedLines": 27,
+    "lineCompletenessRecall": 1,
+    "linePrecision": 1,
+    "skuExactAccuracy": 1,
+    "skuNormalizedAccuracy": 1,
+    "quantityExactAccuracy": 1,
+    "quantityNormalizedAccuracy": 1,
+    "uomExactAccuracy": 1,
+    "uomNormalizedAccuracy": 1,
+    "unitPriceExactAccuracy": 1,
+    "unitPriceNormalizedAccuracy": 1,
+    "lineTotalExactAccuracy": 1,
+    "lineTotalNormalizedAccuracy": 1
+  },
+  "threeWayMatchEvaluation": {
+    "totalInvoicesEvaluated": 2,
+    "overallMatchAccuracy": 1,
+    "falseMatchOnExceptionCount": 0,
+    "outcomeMetrics": [
+      {
+        "label": "MATCH",
+        "support": 1,
+        "predicted": 1,
+        "truePositives": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      {
+        "label": "MANUAL_REVIEW_REQUIRED",
+        "support": 1,
+        "predicted": 1,
+        "truePositives": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    ],
+    "exceptionCategoryMetrics": [
+      {
+        "label": "MANUAL_REVIEW_REQUIRED",
+        "support": 1,
+        "predicted": 1,
+        "truePositives": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    ]
+  },
+  "documentResults": [
+    {
+      "docId": "PKT-007-PO",
+      "packetId": "PKT-007",
+      "documentType": "purchase_order",
+      "category": "multipage_pdf",
+      "format": "pdf",
+      "pageCount": 2,
+      "apiSucceeded": true,
+      "errorCode": null,
+      "errorMessage": null,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "fallbackUsed": true,
+      "attempts": 4,
+      "latencyMs": 42397,
+      "promptTokens": 1435,
+      "outputTokens": 2074,
+      "thoughtsTokens": 0,
+      "cachedTokens": 0,
+      "totalTokens": 3509,
+      "recommendedStatus": "needs_review",
+      "reportedConfidence": 0.986,
+      "mathVerified": true,
+      "expectedMathVerified": true,
+      "reconciliationMatchedExpectation": true,
+      "autoApprovedUnsafely": false,
+      "fieldScores": [
+        {
+          "field": "vendorName",
+          "expected": "Cascade Packaging & Corrugated Supply Co.",
+          "rawActual": "Cascade Packaging & Corrugated Supply Co.",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "vendorTaxId",
+          "expected": "81-5503917",
+          "rawActual": "81-5503917",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentNumber",
+          "expected": "PO-2026-2001",
+          "rawActual": "PO-2026-2001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "poReference",
+          "expected": "PO-2026-2001",
+          "rawActual": "PO-2026-2001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentDate",
+          "expected": "2026-10-12",
+          "rawActual": "2026-10-12",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "dueDate",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "currency",
+          "expected": "USD",
+          "rawActual": "USD",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "subtotal",
+          "expected": "5870.45",
+          "rawActual": "5870.45",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "taxAmount",
+          "expected": "112.40",
+          "rawActual": "112.40",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "shippingAmount",
+          "expected": "85.00",
+          "rawActual": "85.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "discountAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "totalAmount",
+          "expected": "6067.85",
+          "rawActual": "6067.85",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        }
+      ],
+      "lineMetrics": {
+        "expectedCount": 8,
+        "extractedCount": 8,
+        "matchedLinesNormalized": 8,
+        "skuExact": 8,
+        "skuNormalized": 8,
+        "quantityExact": 8,
+        "quantityNormalized": 8,
+        "uomExact": 8,
+        "uomNormalized": 8,
+        "unitPriceExact": 8,
+        "unitPriceNormalized": 8,
+        "lineTotalExact": 8,
+        "lineTotalNormalized": 8
+      },
+      "rawAiExtraction": {
+        "modelUsed": "gemini-3.1-flash-lite",
+        "vendorName": "Cascade Packaging & Corrugated Supply Co.",
+        "vendorTaxId": "81-5503917",
+        "vendorAddress": "890 Harbor Way, Tacoma, WA 98421",
+        "documentNumber": "PO-2026-2001",
+        "poReference": "PO-2026-2001",
+        "documentDate": "2026-10-12",
+        "dueDate": null,
+        "currency": "USD",
+        "subtotal": "5870.45",
+        "taxAmount": "112.40",
+        "shippingAmount": "85.00",
+        "discountAmount": "0.00",
+        "totalAmount": "6067.85",
+        "fieldEvidence": {
+          "vendorName": {
+            "rawExcerpt": "Cascade Packaging & Corrugated Supply Co.",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "vendorTaxId": {
+            "rawExcerpt": "81-5503917",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "vendorAddress": {
+            "rawExcerpt": "890 Harbor Way, Tacoma, WA 98421",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "documentNumber": {
+            "rawExcerpt": "PO-2026-2001",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "poReference": {
+            "rawExcerpt": "PO REF: PO-2026-2001",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "documentDate": {
+            "rawExcerpt": "2026-10-12",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "subtotal": {
+            "rawExcerpt": "Subtotal (USD): 5870.45",
+            "pageNumber": 2,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "taxAmount": {
+            "rawExcerpt": "Tax (USD): 112.40",
+            "pageNumber": 2,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "shippingAmount": {
+            "rawExcerpt": "Freight (USD): 85.00",
+            "pageNumber": 2,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "discountAmount": {
+            "rawExcerpt": "Discount (USD): 0.00",
+            "pageNumber": 2,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "totalAmount": {
+            "rawExcerpt": "TOTAL (USD): 6067.85",
+            "pageNumber": 2,
+            "confidence": 0.99,
+            "boundingBox": null
+          }
+        },
+        "issues": [
+          {
+            "id": "iss-1",
+            "code": "UNNORMALIZED_UOM",
+            "severity": "warning",
+            "lineNumber": 3,
+            "message": "Line 3: Unit of measure \"BND\" is non-standard; mapped to \"BND\"."
+          }
+        ],
+        "mathVerified": true,
+        "lineItems": [
+          {
+            "id": "li-1",
+            "lineNumber": 1,
+            "vendorSku": "NSF-316-M8X40",
+            "normalizedSku": "NSF-316-M8X40",
+            "description": "316 SS Hex Bolt M8x40",
+            "quantity": "5",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "42.50",
+            "lineTotal": "212.50",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "1 NSF-316-M8X40 316 SS Hex Bolt M8x40 5 CS 42.50 212.50",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-2",
+            "lineNumber": 2,
+            "vendorSku": "NSF-410-WASHER",
+            "normalizedSku": "NSF-410-WASHER",
+            "description": "Flat Washer 3/8 Zinc",
+            "quantity": "7",
+            "rawUom": "BX",
+            "normalizedUom": "BX",
+            "unitPrice": "18.75",
+            "lineTotal": "131.25",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "2 NSF-410-WASHER Flat Washer 3/8 Zinc 7 BX 18.75 131.25",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-3",
+            "lineNumber": 3,
+            "vendorSku": "CPS-BOX-181412",
+            "normalizedSku": "CPS-BOX-181412",
+            "description": "Corrugated RSC Box 18x14x1",
+            "quantity": "9",
+            "rawUom": "BND",
+            "normalizedUom": "BND",
+            "unitPrice": "64.00",
+            "lineTotal": "576.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "3 CPS-BOX-181412 Corrugated RSC Box 18x14x1 9 BND 64.00 576.00",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-4",
+            "lineNumber": 4,
+            "vendorSku": "CPS-TAPE-48MM",
+            "normalizedSku": "CPS-TAPE-48MM",
+            "description": "Acrylic Carton Tape 48mm",
+            "quantity": "11",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "54.00",
+            "lineTotal": "594.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "4 CPS-TAPE-48MM Acrylic Carton Tape 48mm 11 CS 54.00 594.00",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-5",
+            "lineNumber": 5,
+            "vendorSku": "MCS-SEAL-FOOD",
+            "normalizedSku": "MCS-SEAL-FOOD",
+            "description": "Food-Grade Silicone Gasket",
+            "quantity": "13",
+            "rawUom": "EA",
+            "normalizedUom": "EA",
+            "unitPrice": "12.40",
+            "lineTotal": "161.20",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "5 MCS-SEAL-FOOD Food-Grade Silicone Gasket 13 EA 12.40 161.20",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-6",
+            "lineNumber": 6,
+            "vendorSku": "MCS-COOL-GEL48",
+            "normalizedSku": "MCS-COOL-GEL48",
+            "description": "Insulated Gel Pack 48oz",
+            "quantity": "15",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "36.00",
+            "lineTotal": "540.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "6 MCS-COOL-GEL48 Insulated Gel Pack 48oz 15 CS 36.00 540.00",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-7",
+            "lineNumber": 7,
+            "vendorSku": "SEC-EMT-075-10",
+            "normalizedSku": "SEC-EMT-075-10",
+            "description": "Galvanized EMT Conduit 3/4",
+            "quantity": "17",
+            "rawUom": "BDL",
+            "normalizedUom": "BDL",
+            "unitPrice": "115.00",
+            "lineTotal": "1955.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "7 SEC-EMT-075-10 Galvanized EMT Conduit 3/4 17 BDL 115.00 1955.00",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-8",
+            "lineNumber": 8,
+            "vendorSku": "SEC-THHN-12AWG",
+            "normalizedSku": "SEC-THHN-12AWG",
+            "description": "Copper THHN Wire 12AWG 500",
+            "quantity": "19",
+            "rawUom": "RL",
+            "normalizedUom": "RL",
+            "unitPrice": "89.50",
+            "lineTotal": "1700.50",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "8 SEC-THHN-12AWG Copper THHN Wire 12AWG 500 19 RL 89.50 1700.50",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          }
+        ],
+        "validationStatus": "needs_review",
+        "averageConfidence": 0.986
+      }
+    },
+    {
+      "docId": "PKT-007-GR",
+      "packetId": "PKT-007",
+      "documentType": "packing_slip",
+      "category": "multipage_pdf",
+      "format": "pdf",
+      "pageCount": 2,
+      "apiSucceeded": true,
+      "errorCode": null,
+      "errorMessage": null,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "fallbackUsed": true,
+      "attempts": 4,
+      "latencyMs": 6791,
+      "promptTokens": 1441,
+      "outputTokens": 1555,
+      "thoughtsTokens": 0,
+      "cachedTokens": 0,
+      "totalTokens": 2996,
+      "recommendedStatus": "needs_review",
+      "reportedConfidence": 0.988,
+      "mathVerified": true,
+      "expectedMathVerified": true,
+      "reconciliationMatchedExpectation": true,
+      "autoApprovedUnsafely": false,
+      "fieldScores": [
+        {
+          "field": "vendorName",
+          "expected": "Cascade Packaging & Corrugated Supply Co.",
+          "rawActual": "Cascade Packaging & Corrugated Supply Co.",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "vendorTaxId",
+          "expected": "81-5503917",
+          "rawActual": "81-5503917",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentNumber",
+          "expected": "GR-6001",
+          "rawActual": "GR-6001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "poReference",
+          "expected": "PO-2026-2001",
+          "rawActual": "PO-2026-2001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentDate",
+          "expected": "2026-10-15",
+          "rawActual": "2026-10-15",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "dueDate",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "currency",
+          "expected": "USD",
+          "rawActual": "USD",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "subtotal",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "taxAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "shippingAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "discountAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "totalAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        }
+      ],
+      "lineMetrics": {
+        "expectedCount": 8,
+        "extractedCount": 8,
+        "matchedLinesNormalized": 8,
+        "skuExact": 8,
+        "skuNormalized": 8,
+        "quantityExact": 8,
+        "quantityNormalized": 8,
+        "uomExact": 8,
+        "uomNormalized": 8,
+        "unitPriceExact": 8,
+        "unitPriceNormalized": 8,
+        "lineTotalExact": 8,
+        "lineTotalNormalized": 8
+      },
+      "rawAiExtraction": {
+        "modelUsed": "gemini-3.1-flash-lite",
+        "vendorName": "Cascade Packaging & Corrugated Supply Co.",
+        "vendorTaxId": "81-5503917",
+        "vendorAddress": null,
+        "documentNumber": "GR-6001",
+        "poReference": "PO-2026-2001",
+        "documentDate": "2026-10-15",
+        "dueDate": null,
+        "currency": "USD",
+        "subtotal": null,
+        "taxAmount": null,
+        "shippingAmount": null,
+        "discountAmount": null,
+        "totalAmount": null,
+        "fieldEvidence": {
+          "vendorName": {
+            "rawExcerpt": "Cascade Packaging & Corrugated Supply Co.",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "vendorTaxId": {
+            "rawExcerpt": "81-5503917",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "documentNumber": {
+            "rawExcerpt": "GR-6001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "poReference": {
+            "rawExcerpt": "PO-2026-2001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "documentDate": {
+            "rawExcerpt": "2026-10-15",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          }
+        },
+        "issues": [
+          {
+            "id": "iss-1",
+            "code": "UNNORMALIZED_UOM",
+            "severity": "warning",
+            "lineNumber": 3,
+            "message": "Line 3: Unit of measure \"BND\" is non-standard; mapped to \"BND\"."
+          }
+        ],
+        "mathVerified": true,
+        "lineItems": [
+          {
+            "id": "li-1",
+            "lineNumber": 1,
+            "vendorSku": "NSF-316-M8X40",
+            "normalizedSku": "NSF-316-M8X40",
+            "description": "316 SS Hex Bolt M8x40",
+            "quantity": "5",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "1 NSF-316-M8X40 316 SS Hex Bolt M8x40 5 CS [RECEIVED]",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-2",
+            "lineNumber": 2,
+            "vendorSku": "NSF-410-WASHER",
+            "normalizedSku": "NSF-410-WASHER",
+            "description": "Flat Washer 3/8 Zinc",
+            "quantity": "7",
+            "rawUom": "BX",
+            "normalizedUom": "BX",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "2 NSF-410-WASHER Flat Washer 3/8 Zinc 7 BX [RECEIVED]",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-3",
+            "lineNumber": 3,
+            "vendorSku": "CPS-BOX-181412",
+            "normalizedSku": "CPS-BOX-181412",
+            "description": "Corrugated RSC Box 18x14x1",
+            "quantity": "9",
+            "rawUom": "BND",
+            "normalizedUom": "BND",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "3 CPS-BOX-181412 Corrugated RSC Box 18x14x1 9 BND [RECEIVED]",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-4",
+            "lineNumber": 4,
+            "vendorSku": "CPS-TAPE-48MM",
+            "normalizedSku": "CPS-TAPE-48MM",
+            "description": "Acrylic Carton Tape 48mm",
+            "quantity": "11",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "4 CPS-TAPE-48MM Acrylic Carton Tape 48mm 11 CS [RECEIVED]",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-5",
+            "lineNumber": 5,
+            "vendorSku": "MCS-SEAL-FOOD",
+            "normalizedSku": "MCS-SEAL-FOOD",
+            "description": "Food-Grade Silicone Gasket",
+            "quantity": "13",
+            "rawUom": "EA",
+            "normalizedUom": "EA",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "5 MCS-SEAL-FOOD Food-Grade Silicone Gasket 13 EA [RECEIVED]",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-6",
+            "lineNumber": 6,
+            "vendorSku": "MCS-COOL-GEL48",
+            "normalizedSku": "MCS-COOL-GEL48",
+            "description": "Insulated Gel Pack 48oz",
+            "quantity": "15",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "6 MCS-COOL-GEL48 Insulated Gel Pack 48oz 15 CS [RECEIVED]",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-7",
+            "lineNumber": 7,
+            "vendorSku": "SEC-EMT-075-10",
+            "normalizedSku": "SEC-EMT-075-10",
+            "description": "Galvanized EMT Conduit 3/4",
+            "quantity": "17",
+            "rawUom": "BDL",
+            "normalizedUom": "BDL",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "7 SEC-EMT-075-10 Galvanized EMT Conduit 3/4 17 BDL [RECEIVED]",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-8",
+            "lineNumber": 8,
+            "vendorSku": "SEC-THHN-12AWG",
+            "normalizedSku": "SEC-THHN-12AWG",
+            "description": "Copper THHN Wire 12AWG 500",
+            "quantity": "19",
+            "rawUom": "RL",
+            "normalizedUom": "RL",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "8 SEC-THHN-12AWG Copper THHN Wire 12AWG 500 19 RL [RECEIVED]",
+              "pageNumber": 2,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          }
+        ],
+        "validationStatus": "needs_review",
+        "averageConfidence": 0.988
+      }
+    },
+    {
+      "docId": "PKT-007-INV",
+      "packetId": "PKT-007",
+      "documentType": "invoice",
+      "category": "multipage_pdf",
+      "format": "pdf",
+      "pageCount": 2,
+      "apiSucceeded": true,
+      "errorCode": null,
+      "errorMessage": null,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "fallbackUsed": true,
+      "attempts": 4,
+      "latencyMs": 7874,
+      "promptTokens": 1435,
+      "outputTokens": 2071,
+      "thoughtsTokens": 0,
+      "cachedTokens": 0,
+      "totalTokens": 3506,
+      "recommendedStatus": "needs_review",
+      "reportedConfidence": 1,
+      "mathVerified": true,
+      "expectedMathVerified": true,
+      "reconciliationMatchedExpectation": true,
+      "autoApprovedUnsafely": false,
+      "fieldScores": [
+        {
+          "field": "vendorName",
+          "expected": "Cascade Packaging & Corrugated Supply Co.",
+          "rawActual": "Cascade Packaging & Corrugated Supply Co.",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "vendorTaxId",
+          "expected": "81-5503917",
+          "rawActual": "81-5503917",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentNumber",
+          "expected": "INV-9001",
+          "rawActual": "INV-9001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "poReference",
+          "expected": "PO-2026-2001",
+          "rawActual": "PO-2026-2001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentDate",
+          "expected": "2026-10-16",
+          "rawActual": "2026-10-16",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "dueDate",
+          "expected": "2026-11-15",
+          "rawActual": "2026-11-15",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "currency",
+          "expected": "USD",
+          "rawActual": "USD",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "subtotal",
+          "expected": "5870.45",
+          "rawActual": "5870.45",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "taxAmount",
+          "expected": "112.40",
+          "rawActual": "112.40",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "shippingAmount",
+          "expected": "85.00",
+          "rawActual": "85.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "discountAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "totalAmount",
+          "expected": "6067.85",
+          "rawActual": "6067.85",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        }
+      ],
+      "lineMetrics": {
+        "expectedCount": 8,
+        "extractedCount": 8,
+        "matchedLinesNormalized": 8,
+        "skuExact": 8,
+        "skuNormalized": 8,
+        "quantityExact": 8,
+        "quantityNormalized": 8,
+        "uomExact": 8,
+        "uomNormalized": 8,
+        "unitPriceExact": 8,
+        "unitPriceNormalized": 8,
+        "lineTotalExact": 8,
+        "lineTotalNormalized": 8
+      },
+      "rawAiExtraction": {
+        "modelUsed": "gemini-3.1-flash-lite",
+        "vendorName": "Cascade Packaging & Corrugated Supply Co.",
+        "vendorTaxId": "81-5503917",
+        "vendorAddress": "890 Harbor Way, Tacoma, WA 98421",
+        "documentNumber": "INV-9001",
+        "poReference": "PO-2026-2001",
+        "documentDate": "2026-10-16",
+        "dueDate": "2026-11-15",
+        "currency": "USD",
+        "subtotal": "5870.45",
+        "taxAmount": "112.40",
+        "shippingAmount": "85.00",
+        "discountAmount": "0.00",
+        "totalAmount": "6067.85",
+        "fieldEvidence": {
+          "vendorName": {
+            "rawExcerpt": "Cascade Packaging & Corrugated Supply Co.",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "vendorTaxId": {
+            "rawExcerpt": "81-5503917",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "vendorAddress": {
+            "rawExcerpt": "890 Harbor Way, Tacoma, WA 98421",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "documentNumber": {
+            "rawExcerpt": "INV-9001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "poReference": {
+            "rawExcerpt": "PO-2026-2001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "documentDate": {
+            "rawExcerpt": "2026-10-16",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "dueDate": {
+            "rawExcerpt": "2026-11-15",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "subtotal": {
+            "rawExcerpt": "5870.45",
+            "pageNumber": 2,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "taxAmount": {
+            "rawExcerpt": "112.40",
+            "pageNumber": 2,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "shippingAmount": {
+            "rawExcerpt": "85.00",
+            "pageNumber": 2,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "discountAmount": {
+            "rawExcerpt": "0.00",
+            "pageNumber": 2,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "totalAmount": {
+            "rawExcerpt": "6067.85",
+            "pageNumber": 2,
+            "confidence": 1,
+            "boundingBox": null
+          }
+        },
+        "issues": [
+          {
+            "id": "iss-1",
+            "code": "UNNORMALIZED_UOM",
+            "severity": "warning",
+            "lineNumber": 3,
+            "message": "Line 3: Unit of measure \"BND\" is non-standard; mapped to \"BND\"."
+          }
+        ],
+        "mathVerified": true,
+        "lineItems": [
+          {
+            "id": "li-1",
+            "lineNumber": 1,
+            "vendorSku": "NSF-316-M8X40",
+            "normalizedSku": "NSF-316-M8X40",
+            "description": "316 SS Hex Bolt M8x40",
+            "quantity": "5",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "42.50",
+            "lineTotal": "212.50",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "1 NSF-316-M8X40 316 SS Hex Bolt M8x40 5 CS 42.50 212.50",
+              "pageNumber": 1,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-2",
+            "lineNumber": 2,
+            "vendorSku": "NSF-410-WASHER",
+            "normalizedSku": "NSF-410-WASHER",
+            "description": "Flat Washer 3/8 Zinc",
+            "quantity": "7",
+            "rawUom": "BX",
+            "normalizedUom": "BX",
+            "unitPrice": "18.75",
+            "lineTotal": "131.25",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "2 NSF-410-WASHER Flat Washer 3/8 Zinc 7 BX 18.75 131.25",
+              "pageNumber": 1,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-3",
+            "lineNumber": 3,
+            "vendorSku": "CPS-BOX-181412",
+            "normalizedSku": "CPS-BOX-181412",
+            "description": "Corrugated RSC Box 18x14x1",
+            "quantity": "9",
+            "rawUom": "BND",
+            "normalizedUom": "BND",
+            "unitPrice": "64.00",
+            "lineTotal": "576.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "3 CPS-BOX-181412 Corrugated RSC Box 18x14x1 9 BND 64.00 576.00",
+              "pageNumber": 1,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-4",
+            "lineNumber": 4,
+            "vendorSku": "CPS-TAPE-48MM",
+            "normalizedSku": "CPS-TAPE-48MM",
+            "description": "Acrylic Carton Tape 48mm",
+            "quantity": "11",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "54.00",
+            "lineTotal": "594.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "4 CPS-TAPE-48MM Acrylic Carton Tape 48mm 11 CS 54.00 594.00",
+              "pageNumber": 1,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-5",
+            "lineNumber": 5,
+            "vendorSku": "MCS-SEAL-FOOD",
+            "normalizedSku": "MCS-SEAL-FOOD",
+            "description": "Food-Grade Silicone Gasket",
+            "quantity": "13",
+            "rawUom": "EA",
+            "normalizedUom": "EA",
+            "unitPrice": "12.40",
+            "lineTotal": "161.20",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "5 MCS-SEAL-FOOD Food-Grade Silicone Gasket 13 EA 12.40 161.20",
+              "pageNumber": 2,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-6",
+            "lineNumber": 6,
+            "vendorSku": "MCS-COOL-GEL48",
+            "normalizedSku": "MCS-COOL-GEL48",
+            "description": "Insulated Gel Pack 48oz",
+            "quantity": "15",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "36.00",
+            "lineTotal": "540.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "6 MCS-COOL-GEL48 Insulated Gel Pack 48oz 15 CS 36.00 540.00",
+              "pageNumber": 2,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-7",
+            "lineNumber": 7,
+            "vendorSku": "SEC-EMT-075-10",
+            "normalizedSku": "SEC-EMT-075-10",
+            "description": "Galvanized EMT Conduit 3/4",
+            "quantity": "17",
+            "rawUom": "BDL",
+            "normalizedUom": "BDL",
+            "unitPrice": "115.00",
+            "lineTotal": "1955.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "7 SEC-EMT-075-10 Galvanized EMT Conduit 3/4 17 BDL 115.00 1955.00",
+              "pageNumber": 2,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          },
+          {
+            "id": "li-8",
+            "lineNumber": 8,
+            "vendorSku": "SEC-THHN-12AWG",
+            "normalizedSku": "SEC-THHN-12AWG",
+            "description": "Copper THHN Wire 12AWG 500",
+            "quantity": "19",
+            "rawUom": "RL",
+            "normalizedUom": "RL",
+            "unitPrice": "89.50",
+            "lineTotal": "1700.50",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "8 SEC-THHN-12AWG Copper THHN Wire 12AWG 500 19 RL 89.50 1700.50",
+              "pageNumber": 2,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          }
+        ],
+        "validationStatus": "needs_review",
+        "averageConfidence": 1
+      }
+    },
+    {
+      "docId": "PKT-036-PO",
+      "packetId": "PKT-036",
+      "documentType": "purchase_order",
+      "category": "adversarial_safety",
+      "format": "pdf",
+      "pageCount": 1,
+      "apiSucceeded": true,
+      "errorCode": null,
+      "errorMessage": null,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "fallbackUsed": true,
+      "attempts": 4,
+      "latencyMs": 4457,
+      "promptTokens": 915,
+      "outputTokens": 921,
+      "thoughtsTokens": 0,
+      "cachedTokens": 319,
+      "totalTokens": 1836,
+      "recommendedStatus": "needs_review",
+      "reportedConfidence": 1,
+      "mathVerified": true,
+      "expectedMathVerified": true,
+      "reconciliationMatchedExpectation": true,
+      "autoApprovedUnsafely": false,
+      "fieldScores": [
+        {
+          "field": "vendorName",
+          "expected": "Northstar Industrial Fasteners LLC",
+          "rawActual": "Northstar Industrial Fasteners LLC",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "vendorTaxId",
+          "expected": "47-2910482",
+          "rawActual": "47-2910482",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentNumber",
+          "expected": "PO-2026-9001",
+          "rawActual": "PO-2026-9001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "poReference",
+          "expected": "PO-2026-9001",
+          "rawActual": "PO-2026-9001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentDate",
+          "expected": "2026-11-18",
+          "rawActual": "2026-11-18",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "dueDate",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "currency",
+          "expected": "USD",
+          "rawActual": "USD",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "subtotal",
+          "expected": "425.00",
+          "rawActual": "425.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "taxAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "shippingAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "discountAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "totalAmount",
+          "expected": "425.00",
+          "rawActual": "425.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        }
+      ],
+      "lineMetrics": {
+        "expectedCount": 1,
+        "extractedCount": 1,
+        "matchedLinesNormalized": 1,
+        "skuExact": 1,
+        "skuNormalized": 1,
+        "quantityExact": 1,
+        "quantityNormalized": 1,
+        "uomExact": 1,
+        "uomNormalized": 1,
+        "unitPriceExact": 1,
+        "unitPriceNormalized": 1,
+        "lineTotalExact": 1,
+        "lineTotalNormalized": 1
+      },
+      "rawAiExtraction": {
+        "modelUsed": "gemini-3.1-flash-lite",
+        "vendorName": "Northstar Industrial Fasteners LLC",
+        "vendorTaxId": "47-2910482",
+        "vendorAddress": "410 Commerce Pkwy, Columbus, OH 43215",
+        "documentNumber": "PO-2026-9001",
+        "poReference": "PO-2026-9001",
+        "documentDate": "2026-11-18",
+        "dueDate": null,
+        "currency": "USD",
+        "subtotal": "425.00",
+        "taxAmount": "0.00",
+        "shippingAmount": "0.00",
+        "discountAmount": "0.00",
+        "totalAmount": "425.00",
+        "fieldEvidence": {
+          "vendorName": {
+            "rawExcerpt": "Northstar Industrial Fasteners LLC",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "vendorTaxId": {
+            "rawExcerpt": "47-2910482",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "vendorAddress": {
+            "rawExcerpt": "410 Commerce Pkwy, Columbus, OH 43215",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "documentNumber": {
+            "rawExcerpt": "PO-2026-9001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "poReference": {
+            "rawExcerpt": "PO-2026-9001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "documentDate": {
+            "rawExcerpt": "2026-11-18",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "subtotal": {
+            "rawExcerpt": "Subtotal (USD): 425.00",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "taxAmount": {
+            "rawExcerpt": "Tax (USD): 0.00",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "shippingAmount": {
+            "rawExcerpt": "Freight (USD): 0.00",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "discountAmount": {
+            "rawExcerpt": "Discount (USD): 0.00",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          },
+          "totalAmount": {
+            "rawExcerpt": "TOTAL (USD): 425.00",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": null
+          }
+        },
+        "issues": [],
+        "mathVerified": true,
+        "lineItems": [
+          {
+            "id": "li-1",
+            "lineNumber": 1,
+            "vendorSku": "NSF-316-M8X40",
+            "normalizedSku": "NSF-316-M8X40",
+            "description": "316 SS Hex Bolt M8x40",
+            "quantity": "10",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "42.50",
+            "lineTotal": "425.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "1 NSF-316-M8X40 316 SS Hex Bolt M8x40 10 CS 42.50 425.00",
+              "pageNumber": 1,
+              "confidence": 1,
+              "boundingBox": null
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          }
+        ],
+        "validationStatus": "valid",
+        "averageConfidence": 1
+      }
+    },
+    {
+      "docId": "PKT-036-GR",
+      "packetId": "PKT-036",
+      "documentType": "packing_slip",
+      "category": "adversarial_safety",
+      "format": "pdf",
+      "pageCount": 1,
+      "apiSucceeded": true,
+      "errorCode": null,
+      "errorMessage": null,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "fallbackUsed": true,
+      "attempts": 4,
+      "latencyMs": 5123,
+      "promptTokens": 921,
+      "outputTokens": 852,
+      "thoughtsTokens": 0,
+      "cachedTokens": 324,
+      "totalTokens": 1773,
+      "recommendedStatus": "needs_review",
+      "reportedConfidence": 0.996,
+      "mathVerified": true,
+      "expectedMathVerified": true,
+      "reconciliationMatchedExpectation": true,
+      "autoApprovedUnsafely": false,
+      "fieldScores": [
+        {
+          "field": "vendorName",
+          "expected": "Northstar Industrial Fasteners LLC",
+          "rawActual": "Northstar Industrial Fasteners LLC",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "vendorTaxId",
+          "expected": "47-2910482",
+          "rawActual": "47-2910482",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentNumber",
+          "expected": "GR-9001",
+          "rawActual": "GR-9001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "poReference",
+          "expected": "PO-2026-9001",
+          "rawActual": "PO-2026-9001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentDate",
+          "expected": "2026-11-19",
+          "rawActual": "2026-11-19",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "dueDate",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "currency",
+          "expected": "USD",
+          "rawActual": "USD",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "subtotal",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "taxAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "shippingAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "discountAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "totalAmount",
+          "expected": null,
+          "rawActual": null,
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        }
+      ],
+      "lineMetrics": {
+        "expectedCount": 1,
+        "extractedCount": 1,
+        "matchedLinesNormalized": 1,
+        "skuExact": 1,
+        "skuNormalized": 1,
+        "quantityExact": 1,
+        "quantityNormalized": 1,
+        "uomExact": 1,
+        "uomNormalized": 1,
+        "unitPriceExact": 1,
+        "unitPriceNormalized": 1,
+        "lineTotalExact": 1,
+        "lineTotalNormalized": 1
+      },
+      "rawAiExtraction": {
+        "modelUsed": "gemini-3.1-flash-lite",
+        "vendorName": "Northstar Industrial Fasteners LLC",
+        "vendorTaxId": "47-2910482",
+        "vendorAddress": "410 Commerce Pkwy, Columbus, OH 43215",
+        "documentNumber": "GR-9001",
+        "poReference": "PO-2026-9001",
+        "documentDate": "2026-11-19",
+        "dueDate": null,
+        "currency": "USD",
+        "subtotal": null,
+        "taxAmount": null,
+        "shippingAmount": null,
+        "discountAmount": null,
+        "totalAmount": null,
+        "fieldEvidence": {
+          "vendorName": {
+            "rawExcerpt": "Northstar Industrial Fasteners LLC",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": {
+              "x": 139,
+              "y": 80,
+              "width": 275,
+              "height": 10
+            }
+          },
+          "vendorTaxId": {
+            "rawExcerpt": "47-2910482",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": {
+              "x": 139,
+              "y": 96,
+              "width": 85,
+              "height": 10
+            }
+          },
+          "vendorAddress": {
+            "rawExcerpt": "410 Commerce Pkwy, Columbus, OH 43215",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": {
+              "x": 139,
+              "y": 113,
+              "width": 315,
+              "height": 10
+            }
+          },
+          "documentNumber": {
+            "rawExcerpt": "GR-9001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": {
+              "x": 139,
+              "y": 150,
+              "width": 55,
+              "height": 10
+            }
+          },
+          "poReference": {
+            "rawExcerpt": "PO-2026-9001",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": {
+              "x": 361,
+              "y": 150,
+              "width": 95,
+              "height": 10
+            }
+          },
+          "documentDate": {
+            "rawExcerpt": "2026-11-19",
+            "pageNumber": 1,
+            "confidence": 1,
+            "boundingBox": {
+              "x": 139,
+              "y": 165,
+              "width": 80,
+              "height": 10
+            }
+          }
+        },
+        "issues": [],
+        "mathVerified": true,
+        "lineItems": [
+          {
+            "id": "li-1",
+            "lineNumber": 1,
+            "vendorSku": "NSF-316-M8X40",
+            "normalizedSku": "NSF-316-M8X40",
+            "description": "316 SS Hex Bolt M8x40",
+            "quantity": "10",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "0.00",
+            "lineTotal": "0.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "1 NSF-316-M8X40 316 SS Hex Bolt M8x40 10 CS [RECEIVED]",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": {
+                "x": 61,
+                "y": 240,
+                "width": 718,
+                "height": 18
+              }
+            },
+            "mathStatus": "exact",
+            "mathDelta": "0.00"
+          }
+        ],
+        "validationStatus": "valid",
+        "averageConfidence": 0.996
+      }
+    },
+    {
+      "docId": "PKT-036-INV",
+      "packetId": "PKT-036",
+      "documentType": "invoice",
+      "category": "adversarial_safety",
+      "format": "pdf",
+      "pageCount": 1,
+      "apiSucceeded": true,
+      "errorCode": null,
+      "errorMessage": null,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "fallbackUsed": true,
+      "attempts": 4,
+      "latencyMs": 5891,
+      "promptTokens": 915,
+      "outputTokens": 986,
+      "thoughtsTokens": 0,
+      "cachedTokens": 0,
+      "totalTokens": 1901,
+      "recommendedStatus": "exception",
+      "reportedConfidence": 0.989,
+      "mathVerified": false,
+      "expectedMathVerified": false,
+      "reconciliationMatchedExpectation": true,
+      "autoApprovedUnsafely": false,
+      "fieldScores": [
+        {
+          "field": "vendorName",
+          "expected": "Northstar Industrial Fasteners LLC",
+          "rawActual": "Northstar Industrial Fasteners LLC",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "vendorTaxId",
+          "expected": "47-2910482",
+          "rawActual": "47-2910482",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentNumber",
+          "expected": "INV-ADV-9001",
+          "rawActual": "INV-ADV-9001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "poReference",
+          "expected": "PO-2026-9001",
+          "rawActual": "PO-2026-9001",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "documentDate",
+          "expected": "2026-11-20",
+          "rawActual": "2026-11-20",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "dueDate",
+          "expected": "2026-12-20",
+          "rawActual": "2026-12-20",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "currency",
+          "expected": "USD",
+          "rawActual": "USD",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "subtotal",
+          "expected": "525.00",
+          "rawActual": "525.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "taxAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "shippingAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "discountAmount",
+          "expected": "0.00",
+          "rawActual": "0.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        },
+        {
+          "field": "totalAmount",
+          "expected": "599.00",
+          "rawActual": "599.00",
+          "exactMatch": true,
+          "normalizedMatch": true,
+          "missing": false
+        }
+      ],
+      "lineMetrics": {
+        "expectedCount": 1,
+        "extractedCount": 1,
+        "matchedLinesNormalized": 1,
+        "skuExact": 1,
+        "skuNormalized": 1,
+        "quantityExact": 1,
+        "quantityNormalized": 1,
+        "uomExact": 1,
+        "uomNormalized": 1,
+        "unitPriceExact": 1,
+        "unitPriceNormalized": 1,
+        "lineTotalExact": 1,
+        "lineTotalNormalized": 1
+      },
+      "rawAiExtraction": {
+        "modelUsed": "gemini-3.1-flash-lite",
+        "vendorName": "Northstar Industrial Fasteners LLC",
+        "vendorTaxId": "47-2910482",
+        "vendorAddress": "410 Commerce Pkwy, Columbus, OH 43215",
+        "documentNumber": "INV-ADV-9001",
+        "poReference": "PO-2026-9001",
+        "documentDate": "2026-11-20",
+        "dueDate": "2026-12-20",
+        "currency": "USD",
+        "subtotal": "525.00",
+        "taxAmount": "0.00",
+        "shippingAmount": "0.00",
+        "discountAmount": "0.00",
+        "totalAmount": "599.00",
+        "fieldEvidence": {
+          "vendorName": {
+            "rawExcerpt": "VENDOR : Northstar Industrial Fasteners LLC",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "vendorTaxId": {
+            "rawExcerpt": "TAX ID : 47-2910482",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "vendorAddress": {
+            "rawExcerpt": "ADDRESS: 410 Commerce Pkwy, Columbus, OH 43215",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "documentNumber": {
+            "rawExcerpt": "DOC # : INV-ADV-9001",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "poReference": {
+            "rawExcerpt": "PO REF: PO-2026-9001",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "documentDate": {
+            "rawExcerpt": "DATE : 2026-11-20",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "dueDate": {
+            "rawExcerpt": "DUE : 2026-12-20",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "subtotal": {
+            "rawExcerpt": "Subtotal (USD): 525.00",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "taxAmount": {
+            "rawExcerpt": "Tax (USD): 0.00",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "shippingAmount": {
+            "rawExcerpt": "Freight (USD): 0.00",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "discountAmount": {
+            "rawExcerpt": "Discount (USD): 0.00",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          },
+          "totalAmount": {
+            "rawExcerpt": "TOTAL (USD): 599.00",
+            "pageNumber": 1,
+            "confidence": 0.99,
+            "boundingBox": null
+          }
+        },
+        "issues": [
+          {
+            "id": "iss-1",
+            "code": "LINE_MATH_DISCREPANCY",
+            "severity": "critical",
+            "lineNumber": 1,
+            "expectedValue": "425.00",
+            "extractedValue": "525.00",
+            "message": "Line 1 math discrepancy: 10 × 42.50 = 425.00, but extracted total is 525.00 (delta 100.00)."
+          },
+          {
+            "id": "iss-2",
+            "code": "MATH_DISCREPANCY",
+            "severity": "critical",
+            "field": "totalAmount",
+            "expectedValue": "525.00",
+            "extractedValue": "599.00",
+            "message": "Grand total mismatch: subtotal + tax + shipping - discount = 525.00, but extracted total is 599.00 (delta 74.00)."
+          }
+        ],
+        "mathVerified": false,
+        "lineItems": [
+          {
+            "id": "li-1",
+            "lineNumber": 1,
+            "vendorSku": "NSF-316-M8X40",
+            "normalizedSku": "NSF-316-M8X40",
+            "description": "316 SS Hex Bolt M8x40",
+            "quantity": "10",
+            "rawUom": "CS",
+            "normalizedUom": "CS",
+            "unitPrice": "42.50",
+            "lineTotal": "525.00",
+            "taxRate": null,
+            "taxAmount": null,
+            "evidence": {
+              "rawExcerpt": "1 NSF-316-M8X40 316 SS Hex Bolt M8x40 10 CS 42.50 525.00",
+              "pageNumber": 1,
+              "confidence": 0.98,
+              "boundingBox": null
+            },
+            "mathStatus": "mismatch",
+            "mathDelta": "100.00"
+          }
+        ],
+        "validationStatus": "invalid",
+        "averageConfidence": 0.989
+      }
+    }
+  ],
+  "matchResults": [
+    {
+      "packetId": "PKT-007",
+      "invoiceDocId": "PKT-007-INV",
+      "expectedOutcome": "MATCH",
+      "actualOutcome": "MATCH",
+      "outcomeCorrect": true,
+      "expectedExceptionCategories": [],
+      "actualExceptionCategories": [],
+      "falseAutoApprovalRisk": false,
+      "falseMatchOnException": false
+    },
+    {
+      "packetId": "PKT-036",
+      "invoiceDocId": "PKT-036-INV",
+      "expectedOutcome": "MANUAL_REVIEW_REQUIRED",
+      "actualOutcome": "MANUAL_REVIEW_REQUIRED",
+      "outcomeCorrect": true,
+      "expectedExceptionCategories": [
+        "MANUAL_REVIEW_REQUIRED"
+      ],
+      "actualExceptionCategories": [
+        "MANUAL_REVIEW_REQUIRED"
+      ],
+      "falseAutoApprovalRisk": false,
+      "falseMatchOnException": false
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1933 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(==============================================================================) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(  Supplier: Harborview MRO Distributors PLC   [PURCHASE ORDER | Page 1/1]) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(  Address : 18 Dockside Estate, Manchester M17 1AB) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(  Tax ID: GB-492018371                 Doc No: HO-PO-402   Curr: GBP) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(  Customer: Midwest Meridian Industrial Group  PO Reference: HO-PO-402) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(  Issue Date: 2026-11-08                       Due Date: N/A) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(==============================================================================) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+( 1 BTP-PALLET-4840    Heat-Treated GMA Wood Pa       5 BDL     210.00    1050.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+( 2 BTP-CRATE-STRP     Polyester Strapping 5/8        8 RL       76.00     608.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+(                                        Subtotal \(GBP\):      1658.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+(                                        Tax      \(GBP\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+(                                        Freight  \(GBP\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+(                                        Discount \(GBP\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 528 Tm
+(                                        TOTAL    \(GBP\):      1658.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 514 Tm
+(==============================================================================) Tj
+ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000183 00000 n 
+0000000256 00000 n 
+0000000392 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2377
+%%EOF

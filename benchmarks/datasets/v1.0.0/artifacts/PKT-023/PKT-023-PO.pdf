@@ -1,0 +1,85 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1746 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(PURCHASE ORDER [WHOLESALE B2B]                 Page 1 of 1) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(Supplier: Pacific Valve & Hydraulic Fittings Ltd. | Tax ID: 93-4029184) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(From: 1580 Port Industrial Rd, Portland, OR 97217) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(Bill/Ship To: Heartland Wholesale Supply Co. \(1200 Distribution Center Way, Kansas City, MO 64120\)) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(Doc#: PO-2026-5502   PO Ref: PO-2026-5502   Date: 2026-11-01   Due: N/A   Curr: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+( 1 SEC-EMT-075-10     Galvanized EMT Conduit 3      15 BDL     115.00    1725.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+( 2 SEC-THHN-12AWG     Copper THHN Wire 12AWG 5      17 RL       89.50    1521.50) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+(                                        Subtotal \(USD\):      3246.50) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+(                                        Tax      \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+(                                        Freight  \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+(                                        Discount \(USD\):        75.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+(                                        TOTAL    \(USD\):      3171.50) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+(==============================================================================) Tj
+ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000183 00000 n 
+0000000256 00000 n 
+0000000392 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2190
+%%EOF

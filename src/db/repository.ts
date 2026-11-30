@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { db, DbTransaction, withOrgRlsContext } from './index.ts';
 import {
   aiUsageLogs,
@@ -68,7 +68,8 @@ import {
   buildVerifiedAccountingJson,
 } from '../lib/exportFormatter.ts';
 import { computeSha256 } from '../server/storageService.ts';
-import { AiUsageMetrics } from '../server/geminiService.ts';
+import { AiUsageMetrics, PRIMARY_EXTRACTION_MODEL } from '../server/geminiService.ts';
+import { computePercentileMs, estimateAiUsageCostUsd } from '../lib/aiCostModel.ts';
 import { logEvent } from '../server/logger.ts';
 
 function slugify(name: string): string {
@@ -398,6 +399,160 @@ export async function recordAiUsageLog(params: {
       status: params.status,
       errorCode: params.errorCode ?? null,
     });
+  });
+}
+
+export interface OrganizationAiCostPerformanceAnalytics {
+  organizationId: number;
+  windowDays: number;
+  totalRequests: number;
+  successfulRequests: number;
+  failedRequests: number;
+  primaryModelRequests: number;
+  fallbackModelRequests: number;
+  avgLatencyMs: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  reasoningAndOtherTokens: number;
+  totalTokens: number;
+  totalEstimatedCostUsd: number;
+  costPerSuccessfulDocumentUsd: number | null;
+  byModel: Record<
+    string,
+    {
+      requests: number;
+      succeeded: number;
+      failed: number;
+      inputTokens: number;
+      outputTokens: number;
+      reasoningAndOtherTokens: number;
+      totalTokens: number;
+      avgLatencyMs: number;
+      estimatedCostUsd: number;
+    }
+  >;
+  failedRequestsByErrorCode: Record<string, number>;
+}
+
+/**
+ * Computes Milestone 6 per-organization cost and performance analytics from `ai_usage_logs`
+ * strictly within the caller's PostgreSQL RLS organization context.
+ */
+export async function getOrganizationAiCostAndPerformanceAnalytics(
+  organizationId: number,
+  options?: { days?: number },
+): Promise<OrganizationAiCostPerformanceAnalytics> {
+  const windowDays = Math.max(1, Math.min(365, Math.floor(options?.days ?? 30)));
+  const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
+
+  return withOrgRlsContext(organizationId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(aiUsageLogs)
+      .where(and(eq(aiUsageLogs.organizationId, organizationId), gte(aiUsageLogs.createdAt, since)));
+
+    const latencies: number[] = [];
+    const failedRequestsByErrorCode: Record<string, number> = {};
+    const byModel: OrganizationAiCostPerformanceAnalytics['byModel'] = {};
+
+    let successfulRequests = 0;
+    let failedRequests = 0;
+    let primaryModelRequests = 0;
+    let fallbackModelRequests = 0;
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let reasoningAndOtherTokens = 0;
+    let totalTokens = 0;
+    let totalEstimatedCostUsd = 0;
+
+    for (const r of rows) {
+      latencies.push(r.latencyMs);
+      const isSuccess = r.status === 'success';
+      if (isSuccess) successfulRequests += 1;
+      else {
+        failedRequests += 1;
+        const code = r.errorCode ?? 'UNKNOWN_ERROR';
+        failedRequestsByErrorCode[code] = (failedRequestsByErrorCode[code] ?? 0) + 1;
+      }
+
+      if (r.model === PRIMARY_EXTRACTION_MODEL) {
+        primaryModelRequests += 1;
+      } else {
+        fallbackModelRequests += 1;
+      }
+
+      const inferredReasoning = Math.max(0, r.totalTokens - r.promptTokens - r.outputTokens);
+      const rowCost = estimateAiUsageCostUsd({
+        model: r.model,
+        promptTokens: r.promptTokens,
+        outputTokens: r.outputTokens,
+        totalTokens: r.totalTokens,
+      });
+
+      inputTokens += r.promptTokens;
+      outputTokens += r.outputTokens;
+      reasoningAndOtherTokens += inferredReasoning;
+      totalTokens += r.totalTokens;
+      totalEstimatedCostUsd += rowCost;
+
+      if (!byModel[r.model]) {
+        byModel[r.model] = {
+          requests: 0,
+          succeeded: 0,
+          failed: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          reasoningAndOtherTokens: 0,
+          totalTokens: 0,
+          avgLatencyMs: 0,
+          estimatedCostUsd: 0,
+        };
+      }
+      const m = byModel[r.model];
+      m.requests += 1;
+      if (isSuccess) m.succeeded += 1;
+      else m.failed += 1;
+      m.inputTokens += r.promptTokens;
+      m.outputTokens += r.outputTokens;
+      m.reasoningAndOtherTokens += inferredReasoning;
+      m.totalTokens += r.totalTokens;
+      m.avgLatencyMs += r.latencyMs;
+      m.estimatedCostUsd += rowCost;
+    }
+
+    for (const m of Object.values(byModel)) {
+      m.avgLatencyMs = m.requests > 0 ? Math.round(m.avgLatencyMs / m.requests) : 0;
+      m.estimatedCostUsd = Math.round(m.estimatedCostUsd * 1_000_000) / 1_000_000;
+    }
+
+    const roundedTotalCost = Math.round(totalEstimatedCostUsd * 1_000_000) / 1_000_000;
+    const sumLatency = latencies.reduce((a, b) => a + b, 0);
+
+    return {
+      organizationId,
+      windowDays,
+      totalRequests: rows.length,
+      successfulRequests,
+      failedRequests,
+      primaryModelRequests,
+      fallbackModelRequests,
+      avgLatencyMs: rows.length > 0 ? Math.round(sumLatency / rows.length) : 0,
+      p50LatencyMs: computePercentileMs(latencies, 50),
+      p95LatencyMs: computePercentileMs(latencies, 95),
+      inputTokens,
+      outputTokens,
+      reasoningAndOtherTokens,
+      totalTokens,
+      totalEstimatedCostUsd: roundedTotalCost,
+      costPerSuccessfulDocumentUsd:
+        successfulRequests > 0
+          ? Math.round((roundedTotalCost / successfulRequests) * 1_000_000) / 1_000_000
+          : null,
+      byModel,
+      failedRequestsByErrorCode,
+    };
   });
 }
 
@@ -916,6 +1071,8 @@ export async function claimProcessingJob(params: {
   actorUid: string;
   actorEmail: string;
   allowRetryFromFailed?: boolean;
+  workerInstanceId?: string;
+  leaseDurationMs?: number;
 }): Promise<
   | {
       claimed: true;
@@ -942,9 +1099,14 @@ export async function claimProcessingJob(params: {
     }
 > {
   return withOrgRlsContext(params.organizationId, async (tx) => {
+    const now = new Date();
+    const leaseDurationMs = Math.max(1_000, params.leaseDurationMs ?? 90_000);
+    const leaseExpiresAt = new Date(now.getTime() + leaseDurationMs);
+    const workerInstanceId =
+      params.workerInstanceId ?? `worker-${process.pid}-${crypto.randomUUID().slice(0, 8)}`;
     const eligibleStatuses = params.allowRetryFromFailed === false ? ['queued'] : ['queued', 'failed'];
 
-    // Atomic conditional claim prevents concurrent worker race conditions
+    // Atomic conditional claim (with expired lease crash recovery) prevents concurrent duplicate runs
     const claimedRows = await tx
       .update(processingJobs)
       .set({
@@ -952,15 +1114,26 @@ export async function claimProcessingJob(params: {
         stage: 'extracting',
         attemptCount: sql`${processingJobs.attemptCount} + 1`,
         lastError: null,
-        startedAt: new Date(),
-        updatedAt: new Date(),
+        workerInstanceId,
+        leaseExpiresAt,
+        heartbeatAt: now,
+        nextRetryAt: null,
+        startedAt: now,
+        updatedAt: now,
       })
       .where(
         and(
           eq(processingJobs.id, params.jobId),
           eq(processingJobs.organizationId, params.organizationId),
-          inArray(processingJobs.status, eligibleStatuses),
           sql`${processingJobs.attemptCount} < ${processingJobs.maxAttempts}`,
+          or(
+            inArray(processingJobs.status, eligibleStatuses),
+            and(
+              eq(processingJobs.status, 'running'),
+              isNotNull(processingJobs.leaseExpiresAt),
+              lt(processingJobs.leaseExpiresAt, now),
+            ),
+          ),
         ),
       )
       .returning();
@@ -1056,6 +1229,176 @@ export async function claimProcessingJob(params: {
   });
 }
 
+export async function claimNextAvailableProcessingJob(params: {
+  organizationId: number;
+  workerInstanceId: string;
+  leaseDurationMs?: number;
+  actorUid: string;
+  actorEmail: string;
+}): Promise<Awaited<ReturnType<typeof claimProcessingJob>> | null> {
+  return withOrgRlsContext(params.organizationId, async (tx) => {
+    const now = new Date();
+    const leaseDurationMs = Math.max(1_000, params.leaseDurationMs ?? 90_000);
+    const leaseExpiresAt = new Date(now.getTime() + leaseDurationMs);
+
+    const candidate = await tx.execute<{ id: number }>(sql`
+      SELECT id
+      FROM processing_jobs
+      WHERE organization_id = ${params.organizationId}
+        AND attempt_count < max_attempts
+        AND (
+          status = 'queued'
+          OR (status = 'failed' AND (next_retry_at IS NULL OR next_retry_at <= ${now}))
+          OR (status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ${now})
+        )
+      ORDER BY created_at ASC, id ASC
+      FOR UPDATE SKIP LOCKED
+      LIMIT 1
+    `);
+
+    const row = candidate.rows[0];
+    if (!row) return null;
+
+    const [claimedJob] = await tx
+      .update(processingJobs)
+      .set({
+        status: 'running',
+        stage: 'extracting',
+        attemptCount: sql`${processingJobs.attemptCount} + 1`,
+        lastError: null,
+        workerInstanceId: params.workerInstanceId,
+        leaseExpiresAt,
+        heartbeatAt: now,
+        nextRetryAt: null,
+        startedAt: now,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(processingJobs.id, row.id),
+          eq(processingJobs.organizationId, params.organizationId),
+        ),
+      )
+      .returning();
+
+    const [doc] = await tx
+      .select()
+      .from(documents)
+      .where(
+        and(
+          eq(documents.id, claimedJob.documentId),
+          eq(documents.organizationId, params.organizationId),
+        ),
+      )
+      .limit(1);
+
+    if (!doc) {
+      await tx
+        .update(processingJobs)
+        .set({
+          status: 'dead_letter',
+          stage: 'dead_letter',
+          leaseExpiresAt: null,
+          lastError: 'Associated document record was not found.',
+          updatedAt: new Date(),
+        })
+        .where(eq(processingJobs.id, claimedJob.id));
+      return { claimed: false, reason: 'DOCUMENT_NOT_FOUND', job: mapProcessingJobRow(claimedJob) };
+    }
+
+    await tx
+      .update(documents)
+      .set({
+        status: 'processing',
+        processingStatus: 'extracting',
+        processingError: null,
+        updatedAt: now,
+      })
+      .where(and(eq(documents.id, doc.id), eq(documents.organizationId, params.organizationId)));
+
+    if (claimedJob.attemptCount > 1) {
+      await tx.insert(auditLogs).values({
+        organizationId: params.organizationId,
+        actorUid: params.actorUid,
+        actorEmail: params.actorEmail,
+        entityType: 'document',
+        entityId: String(doc.id),
+        action: 'DOCUMENT_PROCESSING_RECOVERED',
+        reason: `Worker ${params.workerInstanceId} recovered attempt ${claimedJob.attemptCount}/${claimedJob.maxAttempts}`,
+        beforeJson: null,
+        afterJson: {
+          jobId: claimedJob.id,
+          attemptCount: claimedJob.attemptCount,
+          workerInstanceId: params.workerInstanceId,
+        },
+      });
+    }
+
+    return {
+      claimed: true,
+      job: mapProcessingJobRow(claimedJob),
+      document: {
+        documentId: doc.id,
+        documentType: doc.documentType as DocumentType,
+        originalFilename: doc.originalFilename,
+        mimeType: doc.mimeType,
+        storagePath: doc.storagePath,
+        sha256Hash: doc.sha256Hash,
+      },
+    };
+  });
+}
+
+export async function heartbeatProcessingJob(params: {
+  organizationId: number;
+  jobId: number;
+  workerInstanceId: string;
+  leaseDurationMs?: number;
+}): Promise<boolean> {
+  return withOrgRlsContext(params.organizationId, async (tx) => {
+    const now = new Date();
+    const leaseExpiresAt = new Date(
+      now.getTime() + Math.max(1_000, params.leaseDurationMs ?? 90_000),
+    );
+    const updated = await tx
+      .update(processingJobs)
+      .set({
+        heartbeatAt: now,
+        leaseExpiresAt,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(processingJobs.id, params.jobId),
+          eq(processingJobs.organizationId, params.organizationId),
+          eq(processingJobs.status, 'running'),
+          eq(processingJobs.workerInstanceId, params.workerInstanceId),
+        ),
+      )
+      .returning({ id: processingJobs.id });
+    return updated.length > 0;
+  });
+}
+
+export async function getOrganizationPipelineSnapshot(organizationId: number): Promise<{
+  queueDepth: number;
+  deadLetterJobsCount: number;
+}> {
+  return withOrgRlsContext(organizationId, async (tx) => {
+    const [row] = await tx
+      .select({
+        queueDepth: sql<number>`count(*) FILTER (WHERE ${processingJobs.status} IN ('queued', 'running', 'failed'))::int`,
+        deadLetterJobsCount: sql<number>`count(*) FILTER (WHERE ${processingJobs.status} = 'dead_letter')::int`,
+      })
+      .from(processingJobs)
+      .where(eq(processingJobs.organizationId, organizationId));
+    return {
+      queueDepth: Number(row?.queueDepth ?? 0),
+      deadLetterJobsCount: Number(row?.deadLetterJobsCount ?? 0),
+    };
+  });
+}
+
 export async function markDocumentProcessingFailed(params: {
   organizationId: number;
   documentId: number;
@@ -1063,6 +1406,7 @@ export async function markDocumentProcessingFailed(params: {
   actorUid: string;
   actorEmail: string;
   forceDeadLetter?: boolean;
+  nextRetryDelayMs?: number;
 }): Promise<{ deadLettered: boolean; attemptCount: number; maxAttempts: number }> {
   const outcome = await withOrgRlsContext(params.organizationId, async (tx) => {
     const [existingJob] = await tx
@@ -1095,12 +1439,19 @@ export async function markDocumentProcessingFailed(params: {
         and(eq(documents.id, params.documentId), eq(documents.organizationId, params.organizationId)),
       );
 
+    const nextRetryAt = deadLettered
+      ? null
+      : new Date(Date.now() + Math.max(0, params.nextRetryDelayMs ?? 1_500));
+
     await tx
       .update(processingJobs)
       .set({
         stage: nextJobStatus,
         status: nextJobStatus,
         lastError: params.errorMessage.slice(0, 500),
+        leaseExpiresAt: null,
+        heartbeatAt: null,
+        nextRetryAt,
         completedAt: deadLettered ? new Date() : null,
         updatedAt: new Date(),
       })
@@ -1411,6 +1762,9 @@ export async function finalizeDocumentExtraction(params: {
         stage: 'completed',
         status: 'completed',
         lastError: null,
+        leaseExpiresAt: null,
+        heartbeatAt: null,
+        nextRetryAt: null,
         completedAt: new Date(),
         updatedAt: new Date(),
       })

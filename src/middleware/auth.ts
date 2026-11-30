@@ -12,6 +12,7 @@ export interface AuthRequest extends Request {
 export type TokenVerifier = (token: string) => Promise<DecodedIdToken>;
 
 export type AuthErrorCode =
+  | 'AUTH_CONFIG_ERROR'
   | 'TOKEN_EXPIRED'
   | 'TOKEN_REVOKED'
   | 'TOKEN_INVALID_ISSUER'
@@ -29,8 +30,47 @@ export class AuthVerificationError extends Error {
   }
 }
 
+const VALID_GCP_PROJECT_ID_RE = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
+const APPROVED_GCP_PROJECTS = new Set(['distributorap-ai']);
+const OUT_OF_SCOPE_LEGACY_PROJECTS = new Set(['chrome-index-0knl3', 'float-ai-82239']);
+
 export function getExpectedFirebaseProjectId(): string {
-  return (process.env.FIREBASE_PROJECT_ID || firebaseConfig.projectId || '').trim();
+  const explicit = (process.env.FIREBASE_PROJECT_ID ?? '').trim();
+  if (process.env.NODE_ENV === 'production') {
+    // Production/staging must explicitly set FIREBASE_PROJECT_ID and never fall back to firebase-applet-config.json.
+    return explicit;
+  }
+  return explicit || (firebaseConfig.projectId || '').trim();
+}
+
+export function assertProductionAuthConfiguration(): string {
+  const projectId = (process.env.FIREBASE_PROJECT_ID ?? '').trim();
+  if (!projectId) {
+    throw new AuthVerificationError(
+      'AUTH_CONFIG_ERROR',
+      'FIREBASE_PROJECT_ID is required in staging/production and cannot fall back to legacy applet config.',
+    );
+  }
+  if (!VALID_GCP_PROJECT_ID_RE.test(projectId)) {
+    throw new AuthVerificationError(
+      'AUTH_CONFIG_ERROR',
+      'Invalid FIREBASE_PROJECT_ID format.',
+    );
+  }
+  if (OUT_OF_SCOPE_LEGACY_PROJECTS.has(projectId) || !APPROVED_GCP_PROJECTS.has(projectId)) {
+    throw new AuthVerificationError(
+      'AUTH_CONFIG_ERROR',
+      'FIREBASE_PROJECT_ID does not match an approved DistributorAP AI deployment project (expected: distributorap-ai).',
+    );
+  }
+  const expectedProject = (process.env.EXPECTED_GCP_PROJECT_ID ?? '').trim();
+  if (expectedProject && projectId !== expectedProject) {
+    throw new AuthVerificationError(
+      'AUTH_CONFIG_ERROR',
+      'FIREBASE_PROJECT_ID does not match configured EXPECTED_GCP_PROJECT_ID.',
+    );
+  }
+  return projectId;
 }
 
 /**
@@ -48,6 +88,13 @@ export function assertFirebaseTokenClaims(
 
   if (typeof decoded.exp === 'number' && decoded.exp <= nowSeconds) {
     throw new AuthVerificationError('TOKEN_EXPIRED', 'Unauthorized: Token has expired.');
+  }
+
+  if (process.env.NODE_ENV === 'production' && !expectedProjectId) {
+    throw new AuthVerificationError(
+      'AUTH_CONFIG_ERROR',
+      'FIREBASE_PROJECT_ID is required in production to verify token issuer and audience.',
+    );
   }
 
   if (expectedProjectId) {

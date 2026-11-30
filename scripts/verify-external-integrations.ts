@@ -290,6 +290,37 @@ async function verifyMilestone4LiveFirebase(): Promise<SectionResult> {
   }
 }
 
+const EXPECTED_TENANT_TABLES = [
+  'org_governance_settings',
+  'vendors',
+  'products',
+  'unit_conversions',
+  'documents',
+  'extraction_results',
+  'extractions',
+  'extraction_line_items',
+  'purchase_orders',
+  'purchase_order_lines',
+  'goods_receipts',
+  'receipt_lines',
+  'invoices',
+  'invoice_lines',
+  'match_results',
+  'exceptions',
+  'approvals',
+  'vendor_verifications',
+  'audit_logs',
+  'processing_jobs',
+  'ai_usage_logs',
+  'export_batches',
+  'export_items',
+  'shadow_partner_onboardings',
+  'shadow_pilot_documents',
+  'shadow_pilot_runs',
+  'shadow_pilot_audit_logs',
+  'operational_telemetry_events',
+] as const;
+
 async function verifyMilestone5LivePostgres(): Promise<SectionResult> {
   try {
     const [verRes, rlsRes, roleRes, walRes] = await Promise.all([
@@ -302,7 +333,8 @@ async function verifyMilestone5LivePostgres(): Promise<SectionResult> {
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'public' AND c.relkind = 'r'
-           AND c.relname NOT IN ('users', 'organizations', 'organization_members')`,
+           AND c.relname = ANY($1::text[])`,
+        [EXPECTED_TENANT_TABLES],
       ),
       pool.query<{ current_user: string; rolsuper: boolean; rolbypassrls: boolean }>(
         `SELECT current_user, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user`,
@@ -314,9 +346,11 @@ async function verifyMilestone5LivePostgres(): Promise<SectionResult> {
 
     const rlsRow = rlsRes.rows[0];
     const roleRow = roleRes.rows[0];
+    const expectedCount = EXPECTED_TENANT_TABLES.length;
     const ok =
-      Number(rlsRow.enabled) === 23 &&
-      Number(rlsRow.total) === 23 &&
+      Number(rlsRow.enabled) === expectedCount &&
+      Number(rlsRow.forced) === expectedCount &&
+      Number(rlsRow.total) === expectedCount &&
       roleRow.rolsuper === false &&
       roleRow.rolbypassrls === false;
 

@@ -4,7 +4,7 @@
  * NOTE: These are deterministic mock-based unit tests verifying claim validation,
  * middleware rejection codes, issuer/audience enforcement, and strict revocation policy.
  * Live Firebase Admin Identity Toolkit token revocation requires GCP project IAM on
- * `chrome-index-0knl3` and is tested separately via `scripts/verify-external-integrations.ts`.
+ * `distributorap-ai` and is tested separately via `scripts/verify-external-integrations.ts`.
  */
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -19,7 +19,7 @@ import {
   isStrictRevocationRequired,
 } from '../middleware/auth.ts';
 
-const TEST_PROJECT = 'chrome-index-0knl3';
+const TEST_PROJECT = 'distributorap-ai';
 
 function buildToken(overrides: Partial<DecodedIdToken> = {}): DecodedIdToken {
   const now = Math.floor(Date.now() / 1000);

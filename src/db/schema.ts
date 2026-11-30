@@ -2,6 +2,7 @@ import { relations, sql } from 'drizzle-orm';
 import {
   AnyPgColumn,
   boolean,
+  index,
   integer,
   jsonb,
   numeric,
@@ -40,7 +41,7 @@ export const users = pgTable('users', {
   uid: text('uid').notNull().unique(),
   email: text('email').notNull(),
   displayName: text('display_name'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const organizations = pgTable('organizations', {
@@ -48,7 +49,7 @@ export const organizations = pgTable('organizations', {
   name: text('name').notNull(),
   slug: text('slug').notNull().unique(),
   ownerUid: text('owner_uid').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const organizationMembers = pgTable('organization_members', {
@@ -58,7 +59,7 @@ export const organizationMembers = pgTable('organization_members', {
     .notNull(),
   userUid: text('user_uid').notNull(),
   role: text('role').notNull().default('ap_reviewer'), // admin | controller | ap_reviewer | ap_clerk | viewer
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const orgGovernanceSettings = pgTable(
@@ -75,7 +76,7 @@ export const orgGovernanceSettings = pgTable(
     dailyIngestLimit: integer('daily_ingest_limit').notNull().default(200),
     dailyTokenBudget: integer('daily_token_budget').notNull().default(500000),
     documentRetentionDays: integer('document_retention_days').notNull().default(2555),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('org_governance_settings', t.organizationId),
 );
@@ -96,8 +97,8 @@ export const vendors = pgTable(
     taxId: text('tax_id'),
     address: text('address'),
     defaultCurrency: text('default_currency').notNull().default('USD'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('vendors', t.organizationId),
 );
@@ -115,8 +116,8 @@ export const products = pgTable(
     description: text('description').notNull(),
     defaultUom: text('default_uom').notNull().default('EA'),
     standardUnitPrice: numeric('standard_unit_price', { precision: 14, scale: 4 }),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('products', t.organizationId),
 );
@@ -133,7 +134,7 @@ export const unitConversions = pgTable(
     fromUom: text('from_uom').notNull(),
     toUom: text('to_uom').notNull(),
     multiplier: numeric('multiplier', { precision: 14, scale: 4 }).notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('unit_conversions', t.organizationId),
 );
@@ -158,7 +159,7 @@ export const documents = pgTable(
     storageProvider: text('storage_provider').notNull().default('local_dev'), // gcs | local_dev
     storageBucket: text('storage_bucket'),
     storageGeneration: text('storage_generation'),
-    retentionUntil: timestamp('retention_until'),
+    retentionUntil: timestamp('retention_until', { withTimezone: true }),
     pageCount: integer('page_count').notNull().default(1),
     securityFlagsJson: jsonb('security_flags_json').notNull().default([]),
     status: text('status').notNull().default('needs_review'), // ingested | processing | needs_review | exception | pending_second_approval | verified | rejected
@@ -166,11 +167,11 @@ export const documents = pgTable(
     processingError: text('processing_error'),
     primaryApprovedByUid: text('primary_approved_by_uid'),
     primaryApprovedByEmail: text('primary_approved_by_email'),
-    primaryApprovedAt: timestamp('primary_approved_at'),
+    primaryApprovedAt: timestamp('primary_approved_at', { withTimezone: true }),
     uploadedByUid: text('uploaded_by_uid').notNull(),
     uploadedByEmail: text('uploaded_by_email').notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('documents', t.organizationId),
 );
@@ -192,7 +193,7 @@ export const extractionResults = pgTable(
     averageConfidence: numeric('average_confidence', { precision: 5, scale: 4 }),
     validationStatus: text('validation_status').notNull().default('needs_review'),
     issuesJson: jsonb('issues_json').notNull().default([]),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('extraction_results', t.organizationId),
 );
@@ -227,10 +228,10 @@ export const extractions = pgTable(
     mathVerified: boolean('math_verified').notNull().default(false),
     reviewedByUid: text('reviewed_by_uid'),
     reviewedByEmail: text('reviewed_by_email'),
-    reviewedAt: timestamp('reviewed_at'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     reviewNotes: text('review_notes'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('extractions', t.organizationId),
 );
@@ -259,7 +260,7 @@ export const extractionLineItems = pgTable(
     evidenceJson: jsonb('evidence_json').notNull().default({}),
     mathStatus: text('math_status').notNull().default('exact'),
     mathDelta: numeric('math_delta', { precision: 14, scale: 4 }).notNull().default('0.0000'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('extraction_line_items', t.organizationId),
 );
@@ -290,8 +291,8 @@ export const purchaseOrders = pgTable(
     discountAmount: numeric('discount_amount', { precision: 14, scale: 4 }),
     totalAmount: numeric('total_amount', { precision: 14, scale: 4 }),
     status: text('status').notNull().default('open'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('purchase_orders', t.organizationId),
 );
@@ -315,7 +316,7 @@ export const purchaseOrderLines = pgTable(
     unitPrice: numeric('unit_price', { precision: 14, scale: 4 }).notNull(),
     extendedPrice: numeric('extended_price', { precision: 14, scale: 4 }).notNull(),
     taxAmount: numeric('tax_amount', { precision: 14, scale: 4 }),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('purchase_order_lines', t.organizationId),
 );
@@ -339,8 +340,8 @@ export const goodsReceipts = pgTable(
     poReference: text('po_reference'),
     receiptDate: text('receipt_date'),
     status: text('status').notNull().default('received'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('goods_receipts', t.organizationId),
 );
@@ -361,7 +362,7 @@ export const receiptLines = pgTable(
     description: text('description').notNull(),
     receivedQuantity: numeric('received_quantity', { precision: 14, scale: 4 }).notNull(),
     uom: text('uom').notNull().default('EA'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('receipt_lines', t.organizationId),
 );
@@ -392,8 +393,8 @@ export const invoices = pgTable(
     discountAmount: numeric('discount_amount', { precision: 14, scale: 4 }),
     totalAmount: numeric('total_amount', { precision: 14, scale: 4 }),
     status: text('status').notNull().default('needs_review'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('invoices', t.organizationId),
 );
@@ -418,7 +419,7 @@ export const invoiceLines = pgTable(
     extendedPrice: numeric('extended_price', { precision: 14, scale: 4 }).notNull(),
     taxRate: numeric('tax_rate', { precision: 7, scale: 4 }),
     taxAmount: numeric('tax_amount', { precision: 14, scale: 4 }),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('invoice_lines', t.organizationId),
 );
@@ -456,8 +457,8 @@ export const matchResults = pgTable(
     discountVariance: numeric('discount_variance', { precision: 14, scale: 4 }).notNull().default('0.0000'),
     lineResultsJson: jsonb('line_results_json').notNull().default([]),
     toleranceConfigJson: jsonb('tolerance_config_json').notNull().default({}),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('match_results', t.organizationId),
 );
@@ -490,9 +491,9 @@ export const exceptions = pgTable(
     resolutionNotes: text('resolution_notes'),
     resolvedByUid: text('resolved_by_uid'),
     resolvedByEmail: text('resolved_by_email'),
-    resolvedAt: timestamp('resolved_at'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('exceptions', t.organizationId),
 );
@@ -514,7 +515,7 @@ export const approvals = pgTable(
     actorUid: text('actor_uid').notNull(),
     actorEmail: text('actor_email').notNull(),
     notes: text('notes').notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('approvals', t.organizationId),
 );
@@ -531,7 +532,7 @@ export const vendorVerifications = pgTable(
     summary: text('summary').notNull(),
     sourcesJson: jsonb('sources_json').notNull().default([]),
     verifiedByUid: text('verified_by_uid').notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('vendor_verifications', t.organizationId),
 );
@@ -551,7 +552,7 @@ export const auditLogs = pgTable(
     reason: text('reason'),
     beforeJson: jsonb('before_json'),
     afterJson: jsonb('after_json'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('audit_logs', t.organizationId),
 );
@@ -574,13 +575,23 @@ export const processingJobs = pgTable(
     attemptCount: integer('attempt_count').notNull().default(1),
     maxAttempts: integer('max_attempts').notNull().default(3),
     lastError: text('last_error'),
-    startedAt: timestamp('started_at').defaultNow().notNull(),
-    completedAt: timestamp('completed_at'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    workerInstanceId: text('worker_instance_id'),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
+    nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('processing_jobs_org_idemp_idx').on(t.organizationId, t.idempotencyKey),
+    index('processing_jobs_claimable_idx').on(
+      t.organizationId,
+      t.status,
+      t.leaseExpiresAt,
+      t.nextRetryAt,
+    ),
     ...orgRlsPolicy('processing_jobs', t.organizationId),
   ],
 );
@@ -602,7 +613,7 @@ export const aiUsageLogs = pgTable(
     attempts: integer('attempts').notNull().default(1),
     status: text('status').notNull().default('success'), // success | error
     errorCode: text('error_code'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('ai_usage_logs', t.organizationId),
 );
@@ -626,10 +637,10 @@ export const exportBatches = pgTable(
     exportedByEmail: text('exported_by_email').notNull(),
     externalSystemRef: text('external_system_ref'),
     reconciledByUid: text('reconciled_by_uid'),
-    reconciledAt: timestamp('reconciled_at'),
+    reconciledAt: timestamp('reconciled_at', { withTimezone: true }),
     errorMessage: text('error_message'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('export_batches_org_idemp_idx').on(t.organizationId, t.idempotencyKey),
@@ -656,9 +667,161 @@ export const exportItems = pgTable(
     currency: text('currency').notNull().default('USD'),
     externalTransactionId: text('external_transaction_id').notNull(),
     status: text('status').notNull().default('exported'), // exported | reconciled | failed
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => orgRlsPolicy('export_items', t.organizationId),
+);
+
+// ============================================================================
+// Phase 4.6 — Cloud-Ready Shadow Pilot Persistence (Additive Tenant Tables)
+// Uses ON DELETE RESTRICT on organization/document retention links and
+// preserves immutable raw AI extraction snapshots & historical audit logs.
+// ============================================================================
+
+export const shadowPartnerOnboardings = pgTable(
+  'shadow_partner_onboardings',
+  {
+    id: serial('id').primaryKey(),
+    organizationId: integer('organization_id')
+      .references(() => organizations.id, { onDelete: 'restrict' })
+      .notNull(),
+    partnerSlug: text('partner_slug').notNull(),
+    version: integer('version').notNull().default(1),
+    isActive: boolean('is_active').notNull().default(true),
+    discoveryBaselineJson: jsonb('discovery_baseline'),
+    onboardingChecklistJson: jsonb('onboarding_checklist').notNull(),
+    authorizedCustomerRepresentative: text('authorized_customer_representative').notNull(),
+    customerRepTitle: text('customer_rep_title').notNull().default(''),
+    customerAdminEmailsJson: jsonb('customer_admin_emails').notNull().default([]),
+    dpaReference: text('dpa_reference'),
+    dpaExecutedAt: timestamp('dpa_executed_at', { withTimezone: true }),
+    retentionDays: integer('retention_days').notNull().default(90),
+    acceptanceTargetsJson: jsonb('acceptance_targets_json').notNull(),
+    status: text('status').notNull().default('discovery'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('shadow_onboardings_active_org_idx')
+      .on(t.organizationId)
+      .where(sql`${t.isActive} = true`),
+    ...orgRlsPolicy('shadow_partner_onboardings', t.organizationId),
+  ],
+);
+
+export const shadowPilotDocuments = pgTable(
+  'shadow_pilot_documents',
+  {
+    id: serial('id').primaryKey(),
+    shadowDocUid: text('shadow_doc_uid').notNull().unique(),
+    organizationId: integer('organization_id')
+      .references(() => organizations.id, { onDelete: 'restrict' })
+      .notNull(),
+    packetId: text('packet_id').notNull(),
+    documentType: text('document_type').notNull(),
+    originalFilename: text('original_filename').notNull(),
+    mimeType: text('mime_type').notNull(),
+    fileSizeBytes: integer('file_size_bytes').notNull().default(0),
+    sha256Hash: text('sha256_hash').notNull(),
+    storageProvider: text('storage_provider').notNull().default('local_dev'),
+    storageBucket: text('storage_bucket'),
+    storageObjectKey: text('storage_object_key').notNull(),
+    storageGeneration: text('storage_generation'),
+    uploadState: text('upload_state').notNull().default('uploading'), // uploading | committed | upload_failed | orphan_cleaned | soft_deleted
+    idempotencyKey: text('idempotency_key'),
+    retentionUntil: timestamp('retention_until', { withTimezone: true }).notNull(),
+    pageCount: integer('page_count').notNull().default(1),
+    provenanceJson: jsonb('provenance_json').notNull(),
+    rawAiExtractionJson: jsonb('raw_ai_extraction_json'),
+    aiUsageJson: jsonb('ai_usage_json'),
+    correctedExtractionJson: jsonb('corrected_extraction_json'),
+    humanGroundTruthJson: jsonb('human_ground_truth_json'),
+    validationOutcomeJson: jsonb('validation_outcome_json'),
+    alternateModelRunsJson: jsonb('alternate_model_runs_json'),
+    autonomousPostingBlocked: boolean('autonomous_posting_blocked').notNull().default(true),
+    processingStatus: text('processing_status').notNull().default('uploading'),
+    softDeletedAt: timestamp('soft_deleted_at', { withTimezone: true }),
+    softDeletedByUid: text('soft_deleted_by_uid'),
+    softDeletionReason: text('soft_deletion_reason'),
+    legalHold: boolean('legal_hold').notNull().default(false),
+    deletionAttempts: integer('deletion_attempts').notNull().default(0),
+    lastDeletionError: text('last_deletion_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('shadow_docs_org_idemp_idx')
+      .on(t.organizationId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} IS NOT NULL`),
+    ...orgRlsPolicy('shadow_pilot_documents', t.organizationId),
+  ],
+);
+
+export const shadowPilotRuns = pgTable(
+  'shadow_pilot_runs',
+  {
+    id: serial('id').primaryKey(),
+    runId: text('run_id').notNull(),
+    organizationId: integer('organization_id')
+      .references(() => organizations.id, { onDelete: 'restrict' })
+      .notNull(),
+    evaluationReportJson: jsonb('evaluation_report_json').notNull(),
+    roiReportJson: jsonb('roi_report_json'),
+    acceptanceEvaluationJson: jsonb('acceptance_evaluation_json'),
+    modelInfoJson: jsonb('model_info_json').notNull().default({}),
+    datasetVersion: text('dataset_version').notNull().default('shadow-pilot'),
+    runStatus: text('run_status').notNull().default('completed'),
+    autonomousPostingEnabled: boolean('autonomous_posting_enabled').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('shadow_runs_org_run_idx').on(t.organizationId, t.runId),
+    ...orgRlsPolicy('shadow_pilot_runs', t.organizationId),
+  ],
+);
+
+export const shadowPilotAuditLogs = pgTable(
+  'shadow_pilot_audit_logs',
+  {
+    id: serial('id').primaryKey(),
+    organizationId: integer('organization_id')
+      .references(() => organizations.id, { onDelete: 'restrict' })
+      .notNull(),
+    shadowDocumentId: integer('shadow_document_id').references(() => shadowPilotDocuments.id, {
+      onDelete: 'restrict',
+    }),
+    actorUid: text('actor_uid').notNull(),
+    actorEmail: text('actor_email').notNull(),
+    action: text('action').notNull(),
+    reason: text('reason'),
+    metadataJson: jsonb('metadata_json').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => orgRlsPolicy('shadow_pilot_audit_logs', t.organizationId),
+);
+
+export const operationalTelemetryEvents = pgTable(
+  'operational_telemetry_events',
+  {
+    id: serial('id').primaryKey(),
+    organizationId: integer('organization_id')
+      .references(() => organizations.id, { onDelete: 'cascade' })
+      .notNull(),
+    eventCategory: text('event_category').notNull(),
+    eventCode: text('event_code').notNull(),
+    statusCode: integer('status_code'),
+    durationMs: integer('duration_ms'),
+    idempotencyKey: text('idempotency_key'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('op_telemetry_org_idemp_idx')
+      .on(t.organizationId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} IS NOT NULL`),
+    index('op_telemetry_org_cat_created_idx').on(t.organizationId, t.eventCategory, t.createdAt),
+    ...orgRlsPolicy('operational_telemetry_events', t.organizationId),
+  ],
 );
 
 // ============================================================================

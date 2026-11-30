@@ -413,6 +413,25 @@ export function runThreeWayMatch(
   let hasManualReview = false;
   let hasInsufficientEvidenceLine = false;
 
+  const countedPoKeys = new Set<string>();
+  const skuOccurrenceCount = new Map<string, number>();
+  for (const rawInvLine of invoice.extraction.lineItems) {
+    const s = normalizeSku(rawInvLine.normalizedSku ?? rawInvLine.vendorSku);
+    if (s) skuOccurrenceCount.set(s, (skuOccurrenceCount.get(s) ?? 0) + 1);
+  }
+  const aggregatedInvoicedByPoLine = new Map<
+    string,
+    {
+      sku: string;
+      lineCount: number;
+      totalInvoicedQty: ExactDecimal;
+      poQty: ExactDecimal | null;
+      receivedQty: ExactDecimal | null;
+      poUnitPrice: ExactDecimal;
+      targetUom: string;
+    }
+  >();
+
   for (const invLine of invoice.extraction.lineItems) {
     const invSku = normalizeSku(invLine.normalizedSku ?? invLine.vendorSku);
     const invUom = normalizeUom(invLine.normalizedUom ?? invLine.rawUom).normalized;
@@ -523,7 +542,29 @@ export function runThreeWayMatch(
     const baselineQty = recQtyInTargetUom ?? poQtyRaw ?? 0n;
     const baselinePrice = poPriceRaw ?? invPriceInPoUom;
     const expectedLineAmount = poLine ? roundToCents(mulDecimal(baselineQty, baselinePrice)) : 0n;
-    totalPoExpectedLines = addDecimal(totalPoExpectedLines, expectedLineAmount);
+    const poAggregateKey = poLine ? poLine.id || matchedPoSku || `PO-LN-${poLine.lineNumber}` : null;
+    if (poAggregateKey && !countedPoKeys.has(poAggregateKey)) {
+      countedPoKeys.add(poAggregateKey);
+      totalPoExpectedLines = addDecimal(totalPoExpectedLines, expectedLineAmount);
+    }
+
+    if (poAggregateKey && !uomError) {
+      const existingAgg = aggregatedInvoicedByPoLine.get(poAggregateKey);
+      if (!existingAgg) {
+        aggregatedInvoicedByPoLine.set(poAggregateKey, {
+          sku: matchedPoSku ?? invSku ?? invLine.vendorSku ?? `LINE-${invLine.lineNumber}`,
+          lineCount: 1,
+          totalInvoicedQty: invQtyInPoUom,
+          poQty: poQtyRaw,
+          receivedQty: recQtyInTargetUom,
+          poUnitPrice: baselinePrice,
+          targetUom,
+        });
+      } else {
+        existingAgg.lineCount += 1;
+        existingAgg.totalInvoicedQty = addDecimal(existingAgg.totalInvoicedQty, invQtyInPoUom);
+      }
+    }
 
     let status: ThreeWayLineStatus = 'matched';
     let qtyVariance = 0n;
@@ -621,28 +662,11 @@ export function runThreeWayMatch(
         });
       }
 
-      if (exceedsReceived || overOrdered) {
-        status = 'qty_variance';
-        hasQtyException = true;
-        const varianceAmt = roundToCents(mulDecimal(absDecimal(qtyVariance), poPriceRaw!));
-        lineExplanation = `SKU ${displaySku}: Invoiced qty (${formatQty(invQtyInPoUom)} ${targetUom}) differs from received qty (${formatQty(recQtyInTargetUom!)} ${targetUom}; PO ordered ${formatQty(poQtyRaw)} ${targetUom}) by ${formatQty(qtyVariance)}.`;
-        addException({
-          category: 'QUANTITY_EXCEPTION',
-          severity: 'critical',
-          amountAffected: formatDecimal(varianceAmt, 2),
-          expectedValue: `${formatQty(recQtyInTargetUom!)} ${targetUom} received (PO: ${formatQty(poQtyRaw)})`,
-          actualValue: `${formatQty(invQtyInPoUom)} ${targetUom} invoiced`,
-          explanation: lineExplanation,
-          evidence: {
-            sku: displaySku,
-            poQty: formatQty(poQtyRaw),
-            receivedQty: formatQty(recQtyInTargetUom!),
-            invoicedQty: formatQty(invQtyInPoUom),
-            backorderQty: formatQty(backorderQty),
-            uomConversionApplied,
-          },
-        });
-      } else if (exceedsPrice) {
+      const isSplitInvoiceSku =
+        (matchedPoSku ? (skuOccurrenceCount.get(matchedPoSku) ?? 0) > 1 : false) ||
+        (invSku ? (skuOccurrenceCount.get(invSku) ?? 0) > 1 : false);
+
+      if (exceedsPrice) {
         status = 'price_variance';
         hasPriceException = true;
         const priceImpact = roundToCents(mulDecimal(invQtyInPoUom, absDecimal(priceVariance)));
@@ -663,6 +687,29 @@ export function runThreeWayMatch(
             uomConversionApplied,
           },
         });
+      } else if ((exceedsReceived || overOrdered) && !isSplitInvoiceSku) {
+        status = 'qty_variance';
+        hasQtyException = true;
+        const varianceAmt = roundToCents(mulDecimal(absDecimal(qtyVariance), poPriceRaw!));
+        lineExplanation = `SKU ${displaySku}: Invoiced qty (${formatQty(invQtyInPoUom)} ${targetUom}) differs from received qty (${formatQty(recQtyInTargetUom!)} ${targetUom}; PO ordered ${formatQty(poQtyRaw)} ${targetUom}) by ${formatQty(qtyVariance)}.`;
+        addException({
+          category: 'QUANTITY_EXCEPTION',
+          severity: 'critical',
+          amountAffected: formatDecimal(varianceAmt, 2),
+          expectedValue: `${formatQty(recQtyInTargetUom!)} ${targetUom} received (PO: ${formatQty(poQtyRaw)})`,
+          actualValue: `${formatQty(invQtyInPoUom)} ${targetUom} invoiced`,
+          explanation: lineExplanation,
+          evidence: {
+            sku: displaySku,
+            poQty: formatQty(poQtyRaw),
+            receivedQty: formatQty(recQtyInTargetUom!),
+            invoicedQty: formatQty(invQtyInPoUom),
+            backorderQty: formatQty(backorderQty),
+            uomConversionApplied,
+          },
+        });
+      } else if (isSplitInvoiceSku) {
+        lineExplanation = `Split invoice line for ${displaySku}; quantity reconciled against aggregated SKU total.`;
       } else if (qtyWithinTol || priceWithinTol) {
         if (status === 'matched') status = 'matched_with_tolerance';
         hasWithinTolerance = true;
@@ -698,6 +745,36 @@ export function runThreeWayMatch(
       status,
       explanation: lineExplanation,
     });
+  }
+
+  // 6b. Aggregate duplicate or split invoice lines pointing to the same PO line
+  for (const agg of aggregatedInvoicedByPoLine.values()) {
+    if (agg.lineCount <= 1) continue;
+    const aggRecVariance =
+      agg.receivedQty !== null ? subDecimal(agg.totalInvoicedQty, agg.receivedQty) : 0n;
+    const aggOrdVariance = agg.poQty !== null ? subDecimal(agg.totalInvoicedQty, agg.poQty) : 0n;
+    const exceedsRec = agg.receivedQty !== null && absDecimal(aggRecVariance) > qtyTol;
+    const exceedsOrd = agg.poQty !== null && aggOrdVariance > qtyTol;
+    if (exceedsRec || exceedsOrd) {
+      hasQtyException = true;
+      const diffQty = exceedsRec ? absDecimal(aggRecVariance) : aggOrdVariance;
+      const varianceAmt = roundToCents(mulDecimal(diffQty, agg.poUnitPrice));
+      addException({
+        category: 'QUANTITY_EXCEPTION',
+        severity: 'critical',
+        amountAffected: formatDecimal(varianceAmt, 2),
+        expectedValue: `${formatQty(agg.receivedQty ?? agg.poQty ?? 0n)} ${agg.targetUom} (PO: ${formatQty(agg.poQty ?? 0n)})`,
+        actualValue: `${formatQty(agg.totalInvoicedQty)} ${agg.targetUom} across ${agg.lineCount} invoice lines`,
+        explanation: `Duplicate or repeated SKU ${agg.sku} appears on ${agg.lineCount} invoice lines totaling ${formatQty(agg.totalInvoicedQty)} ${agg.targetUom}, exceeding received quantity (${formatQty(agg.receivedQty ?? 0n)} ${agg.targetUom}).`,
+        evidence: {
+          sku: agg.sku,
+          duplicateLineCount: agg.lineCount,
+          aggregatedInvoicedQty: formatQty(agg.totalInvoicedQty),
+          receivedQty: agg.receivedQty !== null ? formatQty(agg.receivedQty) : null,
+          poQty: agg.poQty !== null ? formatQty(agg.poQty) : null,
+        },
+      });
+    }
   }
 
   // 7. Tax, Freight, and Discount Validation (Invoice vs PO, scaled cleanly when partial receipt is exact)
@@ -779,6 +856,27 @@ export function runThreeWayMatch(
         },
       });
     }
+  }
+
+  // 7b. Currency consistency check (Invoice vs Purchase Order)
+  const invCurrency = (invoice.extraction.currency || 'USD').trim().toUpperCase();
+  const poCurrency = purchaseOrder
+    ? (purchaseOrder.extraction.currency || 'USD').trim().toUpperCase()
+    : null;
+  if (purchaseOrder && poCurrency && invCurrency !== poCurrency) {
+    hasManualReview = true;
+    addException({
+      category: 'MANUAL_REVIEW_REQUIRED',
+      severity: 'critical',
+      amountAffected: formatDecimal(invHeaderTotal, 2),
+      expectedValue: `Currency ${poCurrency}`,
+      actualValue: `Currency ${invCurrency}`,
+      explanation: `Currency inconsistency detected: Invoice billed in ${invCurrency} while PO ${poRef} is denominated in ${poCurrency}. Manual FX conversion review required before approval.`,
+      evidence: {
+        invoiceCurrency: invCurrency,
+        poCurrency,
+      },
+    });
   }
 
   // 8. Check internal invoice arithmetic errors (from extraction validator)

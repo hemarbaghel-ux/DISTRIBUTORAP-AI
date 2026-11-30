@@ -1,6 +1,7 @@
+import fs from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
+import { Pool, PoolConfig } from 'pg';
 import * as schema from './schema.ts';
 import { logEvent } from '../server/logger.ts';
 
@@ -8,17 +9,49 @@ declare global {
   var _postgresPool: Pool | undefined;
 }
 
+export function buildDatabasePoolConfig(): PoolConfig {
+  const sslMode = (process.env.SQL_SSL_MODE ?? 'disable').trim().toLowerCase();
+  const sslCaPath = (process.env.SQL_SSL_CA_PATH ?? '').trim();
+
+  let ssl: PoolConfig['ssl'] = undefined;
+  if (sslMode === 'require' || sslMode === 'verify-ca' || sslMode === 'verify-full') {
+    ssl = {
+      rejectUnauthorized: sslMode === 'verify-ca' || sslMode === 'verify-full',
+      ...(sslCaPath ? { ca: fs.readFileSync(sslCaPath, 'utf8') } : {}),
+    };
+  }
+
+  const statementTimeoutMs = Number(process.env.SQL_STATEMENT_TIMEOUT_MS || 30_000);
+  const idleInTxTimeoutMs = Number(process.env.SQL_IDLE_IN_TRANSACTION_TIMEOUT_MS || 60_000);
+  const optionsParts: string[] = ['-c timezone=UTC'];
+  if (Number.isFinite(statementTimeoutMs) && statementTimeoutMs > 0) {
+    optionsParts.push(`-c statement_timeout=${Math.floor(statementTimeoutMs)}`);
+  }
+  if (Number.isFinite(idleInTxTimeoutMs) && idleInTxTimeoutMs > 0) {
+    optionsParts.push(`-c idle_in_transaction_session_timeout=${Math.floor(idleInTxTimeoutMs)}`);
+  }
+
+  return {
+    host: process.env.SQL_HOST,
+    port: Number(process.env.SQL_PORT || 5432),
+    user: process.env.SQL_USER,
+    password: process.env.SQL_PASSWORD,
+    database: process.env.SQL_DB_NAME,
+    max: Math.max(1, Number(process.env.SQL_POOL_MAX || 15)),
+    idleTimeoutMillis: Math.max(1000, Number(process.env.SQL_IDLE_TIMEOUT_MS || 30_000)),
+    connectionTimeoutMillis: Math.max(
+      1000,
+      Number(process.env.SQL_CONNECTION_TIMEOUT_MS || 15_000),
+    ),
+    query_timeout: Math.max(1000, Number(process.env.SQL_QUERY_TIMEOUT_MS || 30_000)),
+    ...(ssl ? { ssl } : {}),
+    ...(optionsParts.length > 0 ? { options: optionsParts.join(' ') } : {}),
+  };
+}
+
 export const createPool = () => {
   if (!global._postgresPool) {
-    global._postgresPool = new Pool({
-      host: process.env.SQL_HOST,
-      user: process.env.SQL_USER,
-      password: process.env.SQL_PASSWORD,
-      database: process.env.SQL_DB_NAME,
-      max: 15,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 15_000,
-    });
+    global._postgresPool = new Pool(buildDatabasePoolConfig());
 
     global._postgresPool.on('error', (err) => {
       logEvent('alert', 'postgres_pool_idle_error', {
@@ -34,6 +67,27 @@ export const pool = createPool();
 export const db = drizzle(pool, { schema });
 
 export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export function getDatabasePoolStats(): {
+  totalCount: number;
+  idleCount: number;
+  waitingCount: number;
+  maxConnections: number;
+} {
+  return {
+    totalCount: pool.totalCount,
+    idleCount: pool.idleCount,
+    waitingCount: pool.waitingCount,
+    maxConnections: Math.max(1, Number(process.env.SQL_POOL_MAX || 15)),
+  };
+}
+
+export async function closeDatabasePool(): Promise<void> {
+  if (global._postgresPool) {
+    await global._postgresPool.end();
+    global._postgresPool = undefined;
+  }
+}
 
 /**
  * Executes all organization-scoped queries inside a PostgreSQL transaction with
@@ -59,7 +113,7 @@ export async function withOrgRlsContext<T>(
 export async function checkDatabaseHealth(): Promise<{
   ok: boolean;
   latencyMs: number;
-  pool: { totalCount: number; idleCount: number; waitingCount: number };
+  pool: { totalCount: number; idleCount: number; waitingCount: number; maxConnections: number };
   error?: string;
 }> {
   const startedAt = Date.now();
@@ -68,11 +122,7 @@ export async function checkDatabaseHealth(): Promise<{
     return {
       ok: true,
       latencyMs: Date.now() - startedAt,
-      pool: {
-        totalCount: pool.totalCount,
-        idleCount: pool.idleCount,
-        waitingCount: pool.waitingCount,
-      },
+      pool: getDatabasePoolStats(),
     };
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Database connectivity check failed';
@@ -83,11 +133,7 @@ export async function checkDatabaseHealth(): Promise<{
     return {
       ok: false,
       latencyMs: Date.now() - startedAt,
-      pool: {
-        totalCount: pool.totalCount,
-        idleCount: pool.idleCount,
-        waitingCount: pool.waitingCount,
-      },
+      pool: getDatabasePoolStats(),
       error: msg,
     };
   }

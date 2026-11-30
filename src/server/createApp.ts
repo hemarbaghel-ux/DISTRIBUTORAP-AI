@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import {
+  assertProductionAuthConfiguration,
   AuthRequest,
   createAuthMiddleware,
   TokenVerifier,
@@ -21,9 +22,11 @@ import {
   finalizeDocumentExtraction,
   getDocumentProcessingJob,
   getDocumentStorageInfo,
+  getOrganizationAiCostAndPerformanceAnalytics,
   getOrganizationDashboardMetrics,
   getOrganizationDocument,
   getOrganizationExportBatch,
+  getOrganizationPipelineSnapshot,
   getOrgGovernanceSettings,
   hasDuplicateHashInOrg,
   listOrganizationAuditLogs,
@@ -46,7 +49,13 @@ import {
 } from '../db/repository.ts';
 import { checkDatabaseHealth } from '../db/index.ts';
 import {
+  getDistributedOrganizationMetricsSnapshot,
+  recordDistributedTelemetryEvent,
+} from '../db/telemetryRepository.ts';
+import {
+  classifyGeminiError,
   extractStructuredDocument,
+  GeminiExtractionError,
   verifyVendorWithSearch,
 } from './geminiService.ts';
 import {
@@ -68,6 +77,7 @@ import {
 } from './jobWorker.ts';
 import { getQboSandboxConfig } from './qboConnector.ts';
 import { logEvent } from './logger.ts';
+import { evaluateOperationalAlerts, metricsCollector } from './observabilityMetrics.ts';
 import { assertOrgPermission } from '../lib/rbac.ts';
 import { validateAndReconcileExtraction } from '../lib/extractionValidator.ts';
 import { DEFAULT_TOLERANCE, ThreeWayToleranceConfig } from '../lib/threeWayMatch.ts';
@@ -77,10 +87,19 @@ import {
 } from '../lib/exportFormatter.ts';
 import { tryParseDecimal } from '../lib/decimal.ts';
 import { DocumentType, ExceptionReviewStatus, ExtractionRecord } from '../types/ap.ts';
+import {
+  ShadowDocumentCategory,
+  ShadowDocumentProvenance,
+  ShadowHumanGroundTruth,
+  ShadowSourceOrigin,
+} from '../lib/shadowPilot.ts';
+import { DesignPartnerOnboardingRecord } from '../lib/pilotActivation.ts';
+import { ShadowPilotWorkspaceStore } from './shadowPilotStore.ts';
 
 export interface AppDependencies {
   tokenVerifier?: TokenVerifier;
   storageBackend?: StorageBackend;
+  shadowPilotStore?: ShadowPilotWorkspaceStore;
   extractDocumentFn?: typeof extractStructuredDocument;
   verifyVendorFn?: typeof verifyVendorWithSearch;
   jobWorker?: ProcessingJobWorker;
@@ -132,14 +151,39 @@ function parseTolerances(raw: unknown): ThreeWayToleranceConfig {
 }
 
 function handleApiError(req: AuthRequest, res: Response, error: unknown, fallbackMessage: string) {
+  const orgMatch = /^\/api\/orgs\/(\d+)\b/.exec(req.originalUrl);
+  const telemetryOrgId = orgMatch ? Number(orgMatch[1]) : null;
+
   if (error instanceof StorageError) {
     if (error.code === 'OBJECT_NOT_FOUND') {
       return res.status(404).json({ error: error.message, code: error.code });
     }
     if (error.code === 'CROSS_ORG_STORAGE_VIOLATION') {
+      metricsCollector.recordSecurityDenial('cross_tenant');
+      if (telemetryOrgId) {
+        void recordDistributedTelemetryEvent({
+          organizationId: telemetryOrgId,
+          eventCategory: 'security_denial',
+          eventCode: 'CROSS_TENANT_403',
+          statusCode: 403,
+          idempotencyKey: req.requestId ? `sec:${req.requestId}:403` : null,
+        }).catch(() => {});
+      }
       return res.status(403).json({ error: error.message, code: error.code });
     }
     if (error.code === 'RETENTION_LOCKED' || error.code === 'OBJECT_ALREADY_EXISTS') {
+      if (error.code === 'RETENTION_LOCKED') {
+        metricsCollector.recordSecurityDenial('retention');
+        if (telemetryOrgId) {
+          void recordDistributedTelemetryEvent({
+            organizationId: telemetryOrgId,
+            eventCategory: 'security_denial',
+            eventCode: 'RETENTION_409',
+            statusCode: 409,
+            idempotencyKey: req.requestId ? `sec:${req.requestId}:409` : null,
+          }).catch(() => {});
+        }
+      }
       return res.status(409).json({ error: error.message, code: error.code });
     }
     if (error.code === 'INTEGRITY_MISMATCH') {
@@ -196,6 +240,21 @@ function handleApiError(req: AuthRequest, res: Response, error: unknown, fallbac
     }
   }
 
+  const pgErrCode = (error as { code?: string; cause?: { code?: string } })?.cause?.code ??
+    (error as { code?: string })?.code;
+  if (pgErrCode === '42501') {
+    metricsCollector.recordSecurityDenial('rls_42501');
+    if (telemetryOrgId) {
+      void recordDistributedTelemetryEvent({
+        organizationId: telemetryOrgId,
+        eventCategory: 'security_denial',
+        eventCode: 'RLS_42501',
+        statusCode: 500,
+        idempotencyKey: req.requestId ? `sec:${req.requestId}:42501` : null,
+      }).catch(() => {});
+    }
+  }
+
   logEvent('error', 'api_unhandled_error', {
     requestId: req.requestId,
     actorUid: req.user?.uid,
@@ -211,6 +270,14 @@ export function createApp(deps?: AppDependencies): Express {
   const app = express();
   const requireAuth = createAuthMiddleware(deps?.tokenVerifier ?? verifyFirebaseIdToken);
   const resolveStorage = () => deps?.storageBackend ?? getStorageBackend();
+  if (!deps?.storageBackend && process.env.NODE_ENV === 'production') {
+    // Enforce fail-closed production storage configuration at app creation time.
+    resolveStorage();
+  }
+  if (!deps?.tokenVerifier && process.env.NODE_ENV === 'production') {
+    assertProductionAuthConfiguration();
+  }
+  const shadowStore = deps?.shadowPilotStore ?? new ShadowPilotWorkspaceStore();
   const extractDocumentFn = deps?.extractDocumentFn ?? extractStructuredDocument;
   const verifyVendorFn = deps?.verifyVendorFn ?? verifyVendorWithSearch;
   const worker =
@@ -239,13 +306,53 @@ export function createApp(deps?: AppDependencies): Express {
     const startedAt = Date.now();
     res.on('finish', () => {
       if (req.originalUrl.startsWith('/api/')) {
+        const durationMs = Date.now() - startedAt;
+        const orgMatch = /^\/api\/orgs\/(\d+)\b/.exec(req.originalUrl);
+        const telemetryOrgId = orgMatch ? Number(orgMatch[1]) : null;
+        metricsCollector.recordApiRequest(res.statusCode, durationMs);
+        if (telemetryOrgId) {
+          void recordDistributedTelemetryEvent({
+            organizationId: telemetryOrgId,
+            eventCategory: 'api_request',
+            eventCode: `${req.method}_${res.statusCode}`,
+            statusCode: res.statusCode,
+            durationMs,
+            idempotencyKey: `req:${requestId}`,
+          }).catch(() => {});
+        }
+        if (res.statusCode === 401) {
+          metricsCollector.recordSecurityDenial('auth');
+          if (telemetryOrgId) {
+            void recordDistributedTelemetryEvent({
+              organizationId: telemetryOrgId,
+              eventCategory: 'security_denial',
+              eventCode: 'AUTH_401',
+              statusCode: 401,
+              idempotencyKey: `sec:${requestId}:401`,
+            }).catch(() => {});
+          }
+        } else if (res.statusCode === 403) {
+          metricsCollector.recordSecurityDenial('cross_tenant');
+          if (telemetryOrgId) {
+            void recordDistributedTelemetryEvent({
+              organizationId: telemetryOrgId,
+              eventCategory: 'security_denial',
+              eventCode: 'CROSS_TENANT_403',
+              statusCode: 403,
+              idempotencyKey: `sec:${requestId}:403`,
+            }).catch(() => {});
+          }
+        }
         logEvent(res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info', 'http_request', {
           requestId,
+          correlationId: requestId,
           actorUid: req.user?.uid,
+          operation: `${req.method} ${req.route?.path ?? req.originalUrl}`,
           route: req.originalUrl,
           method: req.method,
           statusCode: res.statusCode,
-          durationMs: Date.now() - startedAt,
+          resultStatus: res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'denied' : 'ok',
+          durationMs,
         });
       }
     });
@@ -280,17 +387,50 @@ export function createApp(deps?: AppDependencies): Express {
     });
   });
 
+  app.get('/api/orgs/:orgId/metrics', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const orgId = parsePositiveInt(String(req.params.orgId));
+      if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+      const role = await assertOrgMembership(req.user!.uid, orgId);
+      assertOrgPermission(role, 'read');
+
+      const metrics = await getDistributedOrganizationMetricsSnapshot(orgId);
+      const alerts = evaluateOperationalAlerts(metrics);
+      res.json({
+        organizationId: orgId,
+        metricsSource: 'postgresql_distributed',
+        metrics,
+        alerts,
+      });
+    } catch (error) {
+      return handleApiError(req, res, error, 'Failed to collect operational metrics.');
+    }
+  });
+
   // ==========================================================================
   // Stateless Preview Endpoints (Hardened with Pre-Processing Security Scan)
   // ==========================================================================
 
   app.post('/api/ai/analyze-document', upload.single('file'), async (req: AuthRequest, res: Response) => {
+    const abortController = new AbortController();
+    const onClientDisconnect = () => {
+      if (!res.writableFinished) {
+        abortController.abort();
+      }
+    };
+    res.on('close', onClientDisconnect);
+
     try {
       const file = req.file;
       if (!file) {
         return res.status(400).json({
           error: 'Please attach a PDF, PNG, JPG, or JPEG document.',
           code: 'FILE_REQUIRED',
+          errorCategory: 'INVALID_DOCUMENT',
+          upstreamStatus: null,
+          retryable: false,
+          requestId: req.requestId,
+          attempts: 0,
         });
       }
 
@@ -299,6 +439,11 @@ export function createApp(deps?: AppDependencies): Express {
         return res.status(400).json({
           error: scan.reason,
           code: scan.errorCode ?? 'UNSAFE_DOCUMENT',
+          errorCategory: 'INVALID_DOCUMENT',
+          upstreamStatus: null,
+          retryable: false,
+          requestId: req.requestId,
+          attempts: 0,
         });
       }
 
@@ -309,9 +454,17 @@ export function createApp(deps?: AppDependencies): Express {
         file.mimetype,
         file.originalname,
         documentType,
+        {
+          abortSignal: abortController.signal,
+        },
       );
 
+      if (abortController.signal.aborted || res.writableEnded) {
+        return;
+      }
+
       res.json({
+        requestId: req.requestId,
         sha256Hash,
         originalFilename: file.originalname,
         mimeType: file.mimetype,
@@ -321,15 +474,42 @@ export function createApp(deps?: AppDependencies): Express {
         processingStatus: 'completed',
         pageCount: scan.pageCount,
         securityFlags: scan.promptInjectionSignals,
+        usage: outcome.usage,
         extraction: outcome.extraction,
       });
     } catch (error) {
-      logEvent('error', 'preview_analyze_document_failed', {
+      const classified = classifyGeminiError(error);
+      const attempts = error instanceof GeminiExtractionError ? error.attempts : 1;
+
+      logEvent(classified.errorCategory === 'CLIENT_ABORTED' ? 'warn' : 'error', 'preview_analyze_document_failed', {
         requestId: req.requestId,
-        message: error instanceof Error ? error.message : 'Document extraction failed.',
+        errorCode: classified.code,
+        statusCode: classified.httpStatus,
+        message: classified.message,
+        metadata: {
+          errorCategory: classified.errorCategory,
+          upstreamStatus: classified.upstreamStatus,
+          retryable: classified.retryable,
+          attempts,
+          model: error instanceof GeminiExtractionError ? error.model : undefined,
+        },
       });
-      const msg = error instanceof Error ? error.message : 'Document extraction failed.';
-      res.status(502).json({ error: msg, code: 'EXTRACTION_FAILED' });
+
+      if (res.writableEnded || res.headersSent) {
+        return;
+      }
+
+      res.status(classified.httpStatus).json({
+        error: classified.message,
+        code: classified.code,
+        errorCategory: classified.errorCategory,
+        upstreamStatus: classified.upstreamStatus,
+        retryable: classified.retryable,
+        requestId: req.requestId,
+        attempts,
+      });
+    } finally {
+      res.off('close', onClientDisconnect);
     }
   });
 
@@ -617,7 +797,19 @@ export function createApp(deps?: AppDependencies): Express {
         });
 
         if (!execResult.executed || !execResult.document) {
-          throw new Error(execResult.error ?? execResult.skipReason ?? 'Document extraction failed.');
+          const errMsg = execResult.error ?? execResult.skipReason ?? 'Document extraction failed.';
+          const classified = classifyGeminiError(new Error(errMsg));
+          return res.status(classified.httpStatus).json({
+            error: classified.message,
+            code: classified.code,
+            errorCategory: classified.errorCategory,
+            upstreamStatus: classified.upstreamStatus,
+            retryable: classified.retryable,
+            requestId: req.requestId,
+            attempts: execResult.job?.attemptCount ?? 1,
+            documentId: pending.documentId,
+            job: execResult.job,
+          });
         }
 
         res.status(201).json({
@@ -1148,6 +1340,524 @@ export function createApp(deps?: AppDependencies): Express {
     }
   });
 
+  app.get('/api/orgs/:orgId/ai-analytics', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const orgId = parsePositiveInt(String(req.params.orgId));
+      if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+      const role = await assertOrgMembership(req.user!.uid, orgId);
+      assertOrgPermission(role, 'read');
+
+      const rawDays = typeof req.query.days === 'string' ? Number(req.query.days) : 30;
+      const days = Number.isFinite(rawDays) && rawDays >= 1 ? rawDays : 30;
+      const analytics = await getOrganizationAiCostAndPerformanceAnalytics(orgId, { days });
+      res.json({ analytics });
+    } catch (error) {
+      return handleApiError(req, res, error, 'Failed to load AI cost and performance analytics.');
+    }
+  });
+
+  // ==========================================================================
+  // Phase 4.4 — Isolated Shadow Pilot Evaluation Endpoints (Non-Posting)
+  // ==========================================================================
+
+  app.get('/api/orgs/:orgId/shadow-pilot/workspace', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const orgId = parsePositiveInt(String(req.params.orgId));
+      if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+      const role = await assertOrgMembership(req.user!.uid, orgId);
+      assertOrgPermission(role, 'read');
+
+      const shadowOrgSlug = `shadow-org-${orgId}`;
+      const [documents, runs, auditLogs] = await Promise.all([
+        shadowStore.listDocuments(shadowOrgSlug, { numericOrganizationId: orgId }),
+        shadowStore.listShadowRuns(shadowOrgSlug, orgId),
+        shadowStore.listAuditLogs(shadowOrgSlug, orgId),
+      ]);
+      res.json({
+        evaluationMode: 'shadow_pilot',
+        autonomousPostingEnabled: false,
+        organizationId: orgId,
+        shadowOrgSlug,
+        documents,
+        runs,
+        auditLogs,
+      });
+    } catch (error) {
+      return handleApiError(req, res, error, 'Failed to load shadow pilot evaluation workspace.');
+    }
+  });
+
+  app.post(
+    '/api/orgs/:orgId/shadow-pilot/ingest',
+    requireAuth,
+    upload.single('file'),
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const orgId = parsePositiveInt(String(req.params.orgId));
+        if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+        const role = await assertOrgMembership(req.user!.uid, orgId);
+        assertOrgPermission(role, 'ingest_document');
+
+        if (!req.file || req.file.buffer.length === 0) {
+          return res.status(400).json({ error: 'No uploaded document file found.' });
+        }
+
+        const documentType = parseDocType(req.body?.documentType);
+        const packetId =
+          typeof req.body?.packetId === 'string' && req.body.packetId.trim()
+            ? req.body.packetId.trim().slice(0, 80)
+            : `SHD-PKT-${Date.now()}`;
+        const modelOverride =
+          typeof req.body?.modelOverride === 'string' && req.body.modelOverride.trim()
+            ? req.body.modelOverride.trim()
+            : undefined;
+
+        const provenance: ShadowDocumentProvenance = {
+          sourceOrigin:
+            req.body?.sourceOrigin === 'authorized_redacted_external'
+              ? 'authorized_redacted_external'
+              : ('internal_sandbox_fixture' as ShadowSourceOrigin),
+          authorizationAttested:
+            req.body?.authorizationAttested === true || req.body?.authorizationAttested === 'true',
+          redactionAttested:
+            req.body?.redactionAttested === true || req.body?.redactionAttested === 'true',
+          dpaReference: typeof req.body?.dpaReference === 'string' ? req.body.dpaReference.trim() || null : null,
+          authorizedBy:
+            typeof req.body?.authorizedBy === 'string' && req.body.authorizedBy.trim()
+              ? req.body.authorizedBy.trim()
+              : (req.user!.email ?? req.user!.uid),
+          responsibleReviewer:
+            typeof req.body?.responsibleReviewer === 'string' && req.body.responsibleReviewer.trim()
+              ? req.body.responsibleReviewer.trim()
+              : (req.user!.email ?? req.user!.uid),
+          participatingOrgLabel:
+            typeof req.body?.participatingOrgLabel === 'string' && req.body.participatingOrgLabel.trim()
+              ? req.body.participatingOrgLabel.trim()
+              : `org-${orgId}`,
+          supplierAlias:
+            typeof req.body?.supplierAlias === 'string' && req.body.supplierAlias.trim()
+              ? req.body.supplierAlias.trim()
+              : 'Redacted Supplier',
+          documentCategory: (typeof req.body?.documentCategory === 'string' && req.body.documentCategory.trim()
+            ? req.body.documentCategory.trim()
+            : 'clean_digital') as ShadowDocumentCategory,
+          layoutNotes: typeof req.body?.layoutNotes === 'string' ? req.body.layoutNotes.trim() : undefined,
+        };
+
+        const scan = scanUploadedDocumentSecurity(req.file.buffer, req.file.mimetype);
+        if (!scan.safe) {
+          return res.status(400).json({
+            error: scan.reason ?? 'Document rejected by security pre-scan.',
+            code: scan.errorCode ?? 'MALFORMED_DOCUMENT',
+          });
+        }
+
+        const quotaCheck = await enforceOrganizationQuotas(orgId);
+        if (!quotaCheck.allowed) {
+          return res.status(429).json({
+            error: quotaCheck.reason ?? 'Organization daily ingestion or token quota exceeded.',
+            code: 'ORG_QUOTA_EXCEEDED',
+          });
+        }
+
+        const shadowOrgSlug = `shadow-org-${orgId}`;
+        const normalizedMime = (
+          req.file.mimetype.toLowerCase() === 'image/jpg' ? 'image/jpeg' : req.file.mimetype.toLowerCase()
+        ) as 'application/pdf' | 'image/png' | 'image/jpeg';
+
+        let rawAiExtraction: ExtractionRecord | null = null;
+        let aiUsage: {
+          model: string;
+          fallbackUsed: boolean;
+          attempts: number;
+          latencyMs: number;
+          promptTokens: number;
+          outputTokens: number;
+          thoughtsTokens: number;
+          cachedTokens: number;
+          totalTokens: number;
+          status: 'success' | 'error';
+          errorCode: string | null;
+        } = {
+          model: modelOverride ?? 'gemini-4-hydrogen',
+          fallbackUsed: false,
+          attempts: 1,
+          latencyMs: 0,
+          promptTokens: 0,
+          outputTokens: 0,
+          thoughtsTokens: 0,
+          cachedTokens: 0,
+          totalTokens: 0,
+          status: 'error',
+          errorCode: null,
+        };
+
+        try {
+          const outcome = await extractDocumentFn(
+            req.file.buffer,
+            normalizedMime,
+            req.file.originalname,
+            documentType,
+            { modelOverride },
+          );
+          rawAiExtraction = outcome.extraction;
+          aiUsage = {
+            model: outcome.usage.model,
+            fallbackUsed: outcome.usage.fallbackUsed ?? false,
+            attempts: outcome.usage.attempts,
+            latencyMs: outcome.usage.latencyMs,
+            promptTokens: outcome.usage.promptTokens,
+            outputTokens: outcome.usage.outputTokens,
+            thoughtsTokens: outcome.usage.thoughtsTokens ?? 0,
+            cachedTokens: outcome.usage.cachedTokens ?? 0,
+            totalTokens: outcome.usage.totalTokens,
+            status: 'success',
+            errorCode: null,
+          };
+          await recordAiUsageLog({
+            organizationId: orgId,
+            documentId: null,
+            operation: 'extract_document',
+            usage: outcome.usage,
+            status: 'success',
+          }).catch(() => {});
+        } catch (err) {
+          const classified = classifyGeminiError(err);
+          aiUsage = {
+            ...aiUsage,
+            status: 'error',
+            errorCode: classified.code,
+          };
+        }
+
+        const doc = await shadowStore.ingestShadowDocument({
+          organizationSlug: shadowOrgSlug,
+          numericOrganizationId: orgId,
+          packetId,
+          documentType,
+          originalFilename: req.file.originalname,
+          mimeType: normalizedMime,
+          fileBuffer: req.file.buffer,
+          expectedSha256Hash:
+            typeof req.body?.expectedSha256Hash === 'string'
+              ? req.body.expectedSha256Hash.trim() || null
+              : null,
+          idempotencyKey:
+            typeof req.header('idempotency-key') === 'string' && req.header('idempotency-key')?.trim()
+              ? req.header('idempotency-key')!.trim()
+              : typeof req.body?.idempotencyKey === 'string'
+                ? req.body.idempotencyKey.trim() || null
+                : null,
+          pageCount: scan.pageCount ?? 1,
+          provenance,
+          rawAiExtraction,
+          aiUsage,
+          blobBackend: resolveStorage(),
+          requirePartnerOnboarding:
+            req.body?.requirePartnerOnboarding === true ||
+            req.body?.requirePartnerOnboarding === 'true',
+          actorUid: req.user!.uid,
+          actorEmail: req.user!.email ?? req.user!.uid,
+        });
+
+        res.status(201).json({
+          shadowDocument: doc,
+          evaluationMode: 'shadow_pilot',
+          autonomousPostingBlocked: true,
+        });
+      } catch (error: unknown) {
+        if (
+          error instanceof Error &&
+          error.message.startsWith('EXTERNAL_PILOT_READINESS_BLOCKED:')
+        ) {
+          return res
+            .status(403)
+            .json({ error: error.message, code: 'EXTERNAL_PILOT_READINESS_BLOCKED' });
+        }
+        if (
+          error instanceof Error &&
+          (error.message.startsWith('SHADOW_INTAKE_') ||
+            error.message.startsWith('PILOT_ONBOARDING_INCOMPLETE:'))
+        ) {
+          return res.status(400).json({ error: error.message, code: error.message.split(':')[0] });
+        }
+        return handleApiError(req, res, error, 'Shadow pilot document intake failed.');
+      }
+    },
+  );
+
+  app.get(
+    '/api/orgs/:orgId/shadow-pilot/readiness',
+    requireAuth,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const orgId = parsePositiveInt(String(req.params.orgId));
+        if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+        const role = await assertOrgMembership(req.user!.uid, orgId);
+        assertOrgPermission(role, 'read');
+
+        const readiness = await shadowStore.evaluateExternalReadiness({
+          organizationSlug: `shadow-org-${orgId}`,
+          numericOrganizationId: orgId,
+          organizationAuthorized: true,
+          blobBackend: resolveStorage(),
+        });
+        res.json({ organizationId: orgId, readiness });
+      } catch (error) {
+        return handleApiError(req, res, error, 'Failed to evaluate external pilot readiness.');
+      }
+    },
+  );
+
+  app.get(
+    '/api/orgs/:orgId/shadow-pilot/documents/:shadowDocId/signed-url',
+    requireAuth,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const orgId = parsePositiveInt(String(req.params.orgId));
+        if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+        const role = await assertOrgMembership(req.user!.uid, orgId);
+        assertOrgPermission(role, 'read');
+
+        const result = await shadowStore.generateShadowSignedUrl({
+          organizationSlug: `shadow-org-${orgId}`,
+          numericOrganizationId: orgId,
+          shadowDocId: String(req.params.shadowDocId),
+          blobBackend: resolveStorage(),
+        });
+        res.json(result);
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.includes('not found')) {
+          return res.status(404).json({ error: error.message });
+        }
+        return handleApiError(req, res, error, 'Failed to generate shadow signed URL.');
+      }
+    },
+  );
+
+  app.put(
+    '/api/orgs/:orgId/shadow-pilot/documents/:shadowDocId/legal-hold',
+    requireAuth,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const orgId = parsePositiveInt(String(req.params.orgId));
+        if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+        const role = await assertOrgMembership(req.user!.uid, orgId);
+        assertOrgPermission(role, 'manage_governance');
+
+        const legalHold = req.body?.legalHold === true;
+        const reason =
+          typeof req.body?.reason === 'string' && req.body.reason.trim()
+            ? req.body.reason.trim()
+            : 'Governance compliance hold update';
+
+        await shadowStore.setLegalHold({
+          organizationSlug: `shadow-org-${orgId}`,
+          numericOrganizationId: orgId,
+          shadowDocId: String(req.params.shadowDocId),
+          legalHold,
+          reason,
+          actorUid: req.user!.uid,
+          actorEmail: req.user!.email ?? req.user!.uid,
+        });
+        res.json({ updated: true, legalHold });
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.includes('not found')) {
+          return res.status(404).json({ error: error.message });
+        }
+        return handleApiError(req, res, error, 'Failed to update legal hold status.');
+      }
+    },
+  );
+
+  app.put(
+    '/api/orgs/:orgId/shadow-pilot/documents/:shadowDocId/ground-truth',
+    requireAuth,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const orgId = parsePositiveInt(String(req.params.orgId));
+        if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+        const role = await assertOrgMembership(req.user!.uid, orgId);
+        assertOrgPermission(role, 'edit_extraction');
+
+        const shadowDocId = String(req.params.shadowDocId);
+        const humanGroundTruth = req.body?.humanGroundTruth as ShadowHumanGroundTruth | undefined;
+        if (!humanGroundTruth || !humanGroundTruth.workload) {
+          return res.status(400).json({
+            error: 'humanGroundTruth with workload timing metadata is required.',
+          });
+        }
+
+        const updated = await shadowStore.saveHumanGroundTruth({
+          organizationSlug: `shadow-org-${orgId}`,
+          numericOrganizationId: orgId,
+          shadowDocId,
+          humanGroundTruth,
+          correctedExtraction: (req.body?.correctedExtraction as ExtractionRecord | null) ?? null,
+          actorUid: req.user!.uid,
+          actorEmail: req.user!.email ?? req.user!.uid,
+        });
+
+        res.json({ shadowDocument: updated });
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.includes('not found')) {
+          return res.status(404).json({ error: error.message });
+        }
+        return handleApiError(req, res, error, 'Failed to save human-verified ground truth.');
+      }
+    },
+  );
+
+  app.post('/api/orgs/:orgId/shadow-pilot/runs', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const orgId = parsePositiveInt(String(req.params.orgId));
+      if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+      const role = await assertOrgMembership(req.user!.uid, orgId);
+      assertOrgPermission(role, 'run_matching');
+
+      const unitConversions = await listOrganizationUnitConversions(orgId);
+      const report = await shadowStore.executeShadowRun({
+        organizationSlug: `shadow-org-${orgId}`,
+        numericOrganizationId: orgId,
+        runId: typeof req.body?.runId === 'string' ? req.body.runId.trim() || undefined : undefined,
+        unitConversions,
+        actorUid: req.user!.uid,
+        actorEmail: req.user!.email ?? req.user!.uid,
+      });
+      res.status(201).json({ report });
+    } catch (error) {
+      return handleApiError(req, res, error, 'Failed to execute shadow pilot evaluation run.');
+    }
+  });
+
+  app.post(
+    '/api/orgs/:orgId/shadow-pilot/reconcile-uploads',
+    requireAuth,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const orgId = parsePositiveInt(String(req.params.orgId));
+        if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+        const role = await assertOrgMembership(req.user!.uid, orgId);
+        assertOrgPermission(role, 'manage_governance');
+
+        const staleAfterMs =
+          typeof req.body?.staleAfterMs === 'number' && Number.isFinite(req.body.staleAfterMs)
+            ? Math.max(0, req.body.staleAfterMs)
+            : undefined;
+
+        const reconciliation = await shadowStore.reconcileShadowUploadStates({
+          organizationSlug: `shadow-org-${orgId}`,
+          numericOrganizationId: orgId,
+          staleAfterMs,
+          blobBackend: resolveStorage(),
+          actorUid: req.user!.uid,
+          actorEmail: req.user!.email ?? req.user!.uid,
+        });
+        res.json({ reconciliation });
+      } catch (error) {
+        return handleApiError(req, res, error, 'Failed to reconcile shadow upload states.');
+      }
+    },
+  );
+
+  app.delete(
+    '/api/orgs/:orgId/shadow-pilot/documents/:shadowDocId',
+    requireAuth,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const orgId = parsePositiveInt(String(req.params.orgId));
+        if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+        const role = await assertOrgMembership(req.user!.uid, orgId);
+        assertOrgPermission(role, 'delete_document');
+
+        await shadowStore.deleteShadowDocument({
+          organizationSlug: `shadow-org-${orgId}`,
+          numericOrganizationId: orgId,
+          shadowDocId: String(req.params.shadowDocId),
+          actorUid: req.user!.uid,
+          actorEmail: req.user!.email ?? req.user!.uid,
+          reason: typeof req.body?.reason === 'string' ? req.body.reason : 'Admin deletion request',
+          blobBackend: resolveStorage(),
+        });
+        res.json({ deleted: true });
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.startsWith('LEGAL_HOLD_ACTIVE:')) {
+          metricsCollector.recordSecurityDenial('retention');
+          return res.status(409).json({ error: error.message, code: 'LEGAL_HOLD_ACTIVE' });
+        }
+        if (error instanceof Error && error.message.startsWith('RETENTION_LOCK_ACTIVE:')) {
+          metricsCollector.recordSecurityDenial('retention');
+          return res.status(409).json({ error: error.message, code: 'RETENTION_LOCK_ACTIVE' });
+        }
+        if (error instanceof Error && error.message.includes('not found')) {
+          return res.status(404).json({ error: error.message });
+        }
+        return handleApiError(req, res, error, 'Failed to delete shadow pilot document.');
+      }
+    },
+  );
+
+  app.get('/api/orgs/:orgId/shadow-pilot/onboarding', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const orgId = parsePositiveInt(String(req.params.orgId));
+      if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+      const role = await assertOrgMembership(req.user!.uid, orgId);
+      assertOrgPermission(role, 'read');
+
+      const onboarding = await shadowStore.getPartnerOnboarding(`shadow-org-${orgId}`, orgId);
+      res.json({ onboarding });
+    } catch (error) {
+      return handleApiError(req, res, error, 'Failed to load partner onboarding record.');
+    }
+  });
+
+  app.put('/api/orgs/:orgId/shadow-pilot/onboarding', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const orgId = parsePositiveInt(String(req.params.orgId));
+      if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+      const role = await assertOrgMembership(req.user!.uid, orgId);
+      assertOrgPermission(role, 'manage_governance');
+
+      const incoming = req.body?.onboarding as DesignPartnerOnboardingRecord | undefined;
+      if (!incoming || !incoming.checklist) {
+        return res.status(400).json({ error: 'Onboarding payload with checklist is required.' });
+      }
+
+      const result = await shadowStore.savePartnerOnboarding({
+        organizationSlug: `shadow-org-${orgId}`,
+        numericOrganizationId: orgId,
+        onboarding: incoming,
+        actorUid: req.user!.uid,
+        actorEmail: req.user!.email ?? req.user!.uid,
+      });
+      res.json(result);
+    } catch (error) {
+      return handleApiError(req, res, error, 'Failed to update partner onboarding record.');
+    }
+  });
+
+  app.get('/api/orgs/:orgId/shadow-pilot/roi-and-acceptance', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const orgId = parsePositiveInt(String(req.params.orgId));
+      if (!orgId) return res.status(400).json({ error: 'Invalid organization ID.' });
+      const role = await assertOrgMembership(req.user!.uid, orgId);
+      assertOrgPermission(role, 'read');
+
+      const unitConversions = await listOrganizationUnitConversions(orgId);
+      const data = await shadowStore.generatePartnerRoiAndAcceptance({
+        organizationSlug: `shadow-org-${orgId}`,
+        numericOrganizationId: orgId,
+        runId: typeof req.query.runId === 'string' ? req.query.runId : undefined,
+        unitConversions,
+        actorUid: req.user!.uid,
+        actorEmail: req.user!.email ?? req.user!.uid,
+      });
+      res.json(data);
+    } catch (error) {
+      return handleApiError(req, res, error, 'Failed to generate customer ROI and acceptance scorecard.');
+    }
+  });
+
   app.post('/api/orgs/:orgId/matching/run', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
       const orgId = parsePositiveInt(String(req.params.orgId));
@@ -1505,17 +2215,27 @@ export function createApp(deps?: AppDependencies): Express {
   });
 
   // Multer / upload error middleware returning clean JSON errors instead of HTML stack traces
-  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  app.use((err: unknown, req: AuthRequest, res: Response, next: NextFunction) => {
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return res.status(413).json({
           error: 'Uploaded file exceeds the 15 MB limit.',
           code: 'FILE_TOO_LARGE',
+          errorCategory: 'INVALID_DOCUMENT',
+          upstreamStatus: null,
+          retryable: false,
+          requestId: req.requestId,
+          attempts: 0,
         });
       }
       return res.status(400).json({
         error: `File upload error: ${err.message}`,
         code: 'UPLOAD_ERROR',
+        errorCategory: 'INVALID_DOCUMENT',
+        upstreamStatus: null,
+        retryable: false,
+        requestId: req.requestId,
+        attempts: 0,
       });
     }
     return next(err);

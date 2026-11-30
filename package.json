@@ -9,7 +9,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "db:check": "tsx scripts/check-cloud-sql-connection.ts",
+    "benchmark:generate": "tsx scripts/generate-evaluation-dataset.ts",
+    "benchmark:heldout:generate": "tsx scripts/generate-heldout-dataset.ts",
+    "benchmark:run": "tsx scripts/run-extraction-benchmark.ts",
+    "benchmark:report": "tsx scripts/benchmark-report.ts",
+    "shadow:smoke": "tsx scripts/shadow-pilot.ts --sandbox-smoke"
   },
   "dependencies": {
     "@google-cloud/storage": "^9.0.0",

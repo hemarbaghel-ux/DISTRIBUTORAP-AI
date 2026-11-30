@@ -1,0 +1,163 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1632 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(PURCHASE ORDER                                          Page 1 of 2) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(VENDOR : Silverline Chemical Reagents GmbH) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(TAX ID : DE-814920315) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(ADDRESS: Industriestrasse 44, Mannheim, BW 68169) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(BUYER  : Midwest Meridian Industrial Group - 4500 Freight Terminal Pkwy, Indianapolis, IN 46241) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(DOC #  : HO-PO-300    |    PO REF: HO-PO-300) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+(DATE   : 2026-11-05    |    DUE   : N/A    |    CURR: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+( 1 VPM-CNC-TOOL12     Carbide End Mill 12mm 4-       4 EA       34.50     138.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+( 2 VPM-COOL-DRUM55    Synthetic CNC Coolant 55       7 CS      185.00    1295.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+( 3 ACS-TOTE-64L       Insulated Cold Chain Tot      10 CS       92.00     920.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+( 4 ACS-LOGGER-USB     Single-Use Temp Logger U      13 BX       68.00     884.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+() Tj
+/F1 9.5 Tf
+1 0 0 1 36 528 Tm
+(Continued on Page 2 of 2...) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 2171 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(PURCHASE ORDER                                          Page 2 of 2) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(VENDOR : Silverline Chemical Reagents GmbH) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(TAX ID : DE-814920315) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(ADDRESS: Industriestrasse 44, Mannheim, BW 68169) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(BUYER  : Midwest Meridian Industrial Group - 4500 Freight Terminal Pkwy, Indianapolis, IN 46241) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(DOC #  : HO-PO-300    |    PO REF: HO-PO-300) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+(DATE   : 2026-11-05    |    DUE   : N/A    |    CURR: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+( 5 SCR-BUFFER-PH7     pH 7.00 Calibration Buff      16 CS       44.20     707.20) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+( 6 SCR-GLOVE-NITR     Chemical Nitrile Gloves       19 BX       29.50     560.50) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+( 7 BTP-PALLET-4840    Heat-Treated GMA Wood Pa      22 BDL     210.00    4620.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+(                                        Subtotal \(USD\):      9124.70) Tj
+/F1 9.5 Tf
+1 0 0 1 36 528 Tm
+(                                        Tax      \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 514 Tm
+(                                        Freight  \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 500 Tm
+(                                        Discount \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 486 Tm
+(                                        TOTAL    \(USD\):      9124.70) Tj
+/F1 9.5 Tf
+1 0 0 1 36 472 Tm
+(==============================================================================) Tj
+ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000189 00000 n 
+0000000262 00000 n 
+0000000398 00000 n 
+0000002082 00000 n 
+0000002218 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+4441
+%%EOF

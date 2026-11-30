@@ -1,0 +1,23 @@
+# Build and runtime exclusions for DistributorAP AI container image
+# Never package local secrets, DB dumps, local storage blobs, or test artifacts.
+node_modules/
+dist/
+build/
+coverage/
+workspace/
+benchmarks/
+docs/
+infra/
+scripts/
+src/tests/
+**/*.test.ts
+**/*.dump
+**/*.log
+.env
+.env.*
+!.env.example
+.git/
+.agents/
+.aistudio/
+*.tsbuildinfo
+.DS_Store

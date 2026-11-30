@@ -211,15 +211,26 @@ export function validateAndReconcileExtraction(
     let mathStatus: 'exact' | 'mismatch' = 'exact';
     let mathDelta = 0n;
 
-    if (documentType !== 'packing_slip') {
-      if (qtyDec === null || unitDec === null || totalDec === null) {
+    if (qtyDec === null || qtyDec <= ZERO_TOLERANCE) {
+      allLinesMathExact = false;
+      mathStatus = 'mismatch';
+      pushIssue({
+        code: 'LINE_MATH_DISCREPANCY',
+        severity: 'critical',
+        lineNumber: lineNum,
+        expectedValue: '> 0',
+        extractedValue: line.quantity,
+        message: `Line ${lineNum}: Quantity must be a positive numeric value (found "${line.quantity}").`,
+      });
+    } else if (documentType !== 'packing_slip') {
+      if (unitDec === null || totalDec === null || unitDec < ZERO_TOLERANCE || totalDec < ZERO_TOLERANCE) {
         allLinesMathExact = false;
         mathStatus = 'mismatch';
         pushIssue({
           code: 'MISSING_REQUIRED_FIELD',
           severity: 'critical',
           lineNumber: lineNum,
-          message: `Line ${lineNum}: Missing or invalid numeric quantity, unit price, or extended total.`,
+          message: `Line ${lineNum}: Missing or invalid non-negative numeric unit price or extended total.`,
         });
       } else {
         const expectedTotal = roundToCents(mulDecimal(qtyDec, unitDec));

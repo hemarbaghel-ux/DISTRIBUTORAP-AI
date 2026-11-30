@@ -1,22 +1,19 @@
 /**
- * Milestone 5 — Non-Destructive Backup & Restore Verification Script
+ * Milestone 5 & Phase 4.6 Milestone 7 — Non-Destructive Backup & Restore Verification Script
  *
- * Verifies round-trip backup integrity against the live Cloud SQL PostgreSQL instance using
- * a strictly isolated synthetic test organization (never mutates existing tenant data):
- *   1. Seeds synthetic tenant records (document, extraction, invoice, invoice_lines, audit_log).
- *   2. Exports a canonical JSON logical backup snapshot with SHA-256 checksum.
- *   3. Verifies backup artifact checksum before restore.
- *   4. Simulates tenant data loss by deleting the synthetic org's tenant records.
- *   5. Restores all records inside a single PostgreSQL RLS-scoped transaction.
- *   6. Verifies restored row counts and exact decimal totals match pre-backup values 100%.
- *   7. Cleans up the temporary synthetic organization and backup artifact in `finally`.
+ * Verifies round-trip backup integrity across BOTH core AP tables AND Shadow Pilot persistence
+ * tables (`shadow_partner_onboardings`, `shadow_pilot_documents`, `shadow_pilot_runs`,
+ * `shadow_pilot_audit_logs`) using an isolated synthetic organization without mixing shadow data
+ * into production accounting export tables.
  */
 import 'dotenv/config';
+import * as dotenv from 'dotenv';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
+import { Pool } from 'pg';
 import { db, pool, withOrgRlsContext } from '../src/db/index.ts';
 import {
   auditLogs,
@@ -27,6 +24,10 @@ import {
   organizationMembers,
   organizations,
   orgGovernanceSettings,
+  shadowPartnerOnboardings,
+  shadowPilotAuditLogs,
+  shadowPilotDocuments,
+  shadowPilotRuns,
   users,
 } from '../src/db/schema.ts';
 import {
@@ -35,6 +36,8 @@ import {
   readImmutableDocument,
   saveImmutableDocument,
 } from '../src/server/storageService.ts';
+
+dotenv.config({ path: '.env.admin' });
 
 interface LogicalBackupArtifact {
   schemaVersion: string;
@@ -47,11 +50,33 @@ interface LogicalBackupArtifact {
     invoices: Array<typeof invoices.$inferSelect>;
     invoiceLines: Array<typeof invoiceLines.$inferSelect>;
     auditLogs: Array<typeof auditLogs.$inferSelect>;
+    shadowPartnerOnboardings: Array<typeof shadowPartnerOnboardings.$inferSelect>;
+    shadowPilotDocuments: Array<typeof shadowPilotDocuments.$inferSelect>;
+    shadowPilotRuns: Array<typeof shadowPilotRuns.$inferSelect>;
+    shadowPilotAuditLogs: Array<typeof shadowPilotAuditLogs.$inferSelect>;
   };
 }
 
 function canonicalPayloadHash(tables: LogicalBackupArtifact['tables']): string {
   return crypto.createHash('sha256').update(JSON.stringify(tables)).digest('hex');
+}
+
+async function runAdminAuthorizedShadowWipe(adminPool: Pool, organizationId: number): Promise<void> {
+  const client = await adminPool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT set_config('app.shadow_governance_purge', 'authorized', true)`);
+    await client.query(`DELETE FROM shadow_pilot_audit_logs WHERE organization_id = $1`, [organizationId]);
+    await client.query(`DELETE FROM shadow_pilot_runs WHERE organization_id = $1`, [organizationId]);
+    await client.query(`DELETE FROM shadow_pilot_documents WHERE organization_id = $1`, [organizationId]);
+    await client.query(`DELETE FROM shadow_partner_onboardings WHERE organization_id = $1`, [organizationId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 async function runBackupRestoreVerification() {
@@ -60,15 +85,24 @@ async function runBackupRestoreVerification() {
   const backupFile = path.join(os.tmpdir(), `distributor-ap-backup-verify-${runId}.json`);
   const tempStorageDir = await fs.mkdtemp(path.join(os.tmpdir(), `ap-backup-obj-${runId}-`));
   const storageBackend = new LocalDevStorageBackend(tempStorageDir);
+  const adminPool = new Pool({
+    host: process.env.SQL_HOST,
+    port: Number(process.env.SQL_PORT || 5432),
+    database: process.env.SQL_DB_NAME,
+    user: process.env.SQL_ADMIN_USER || 'postgres',
+    password: process.env.SQL_ADMIN_PASSWORD || process.env.SQL_PASSWORD,
+  });
+
   const syntheticPdf = Buffer.from(
     `%PDF-1.4\n% Backup verification synthetic invoice ${runId}\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n%%EOF\n`,
     'utf8',
   );
   let orgId: number | null = null;
   let storedObjectKey: string | null = null;
+  let storedShadowKey: string | null = null;
 
   try {
-    // 1. Seed isolated synthetic test organization & financial records + archived document object
+    // 1. Seed isolated synthetic test organization, core AP records & Shadow Pilot records
     await db
       .insert(users)
       .values({ uid: testUid, email: `${testUid}@verify.local`, displayName: 'Backup Verifier' })
@@ -95,6 +129,12 @@ async function runBackupRestoreVerification() {
       retentionDays: 30,
     });
     storedObjectKey = archived.objectKey;
+
+    const archivedShadow = await saveImmutableDocument(orgId, syntheticPdf, 'application/pdf', {
+      backend: storageBackend,
+      retentionDays: 90,
+    });
+    storedShadowKey = archivedShadow.objectKey;
 
     await withOrgRlsContext(orgId, async (tx) => {
       await tx.insert(orgGovernanceSettings).values({ organizationId: orgId! });
@@ -170,6 +210,71 @@ async function runBackupRestoreVerification() {
         action: 'BACKUP_SEED_CREATED',
         reason: 'Synthetic record for logical backup/restore verification',
       });
+
+      // Seed Phase 4.6 Shadow Pilot records (strictly separate from production invoices/export_batches)
+      await tx.insert(shadowPartnerOnboardings).values({
+        organizationId: orgId!,
+        partnerSlug: `shadow-org-${orgId!}`,
+        version: 1,
+        isActive: true,
+        discoveryBaselineJson: { monthlyInvoiceVolume: 400 },
+        onboardingChecklistJson: { organizationConfigured: true },
+        authorizedCustomerRepresentative: 'Synthetic Rep',
+        customerRepTitle: 'Controller',
+        customerAdminEmailsJson: [`${testUid}@verify.local`],
+        dpaReference: `DPA-BKP-${runId}`,
+        retentionDays: 90,
+        acceptanceTargetsJson: { minExtractionNormalizedAccuracy: 0.95 },
+        status: 'ready_for_shadow_pilot',
+      });
+
+      const [sDoc] = await tx
+        .insert(shadowPilotDocuments)
+        .values({
+          shadowDocUid: `SDOC-BKP-${runId}`,
+          organizationId: orgId!,
+          packetId: `SHD-PKT-${runId}`,
+          documentType: 'invoice',
+          originalFilename: 'shadow-backup-inv.pdf',
+          mimeType: 'application/pdf',
+          fileSizeBytes: syntheticPdf.length,
+          sha256Hash: archivedShadow.sha256Hash,
+          storageProvider: archivedShadow.provider,
+          storageBucket: archivedShadow.bucket,
+          storageObjectKey: archivedShadow.objectKey,
+          storageGeneration: archivedShadow.generation,
+          uploadState: 'committed',
+          retentionUntil: archivedShadow.retentionUntil,
+          pageCount: 1,
+          provenanceJson: { sourceOrigin: 'internal_sandbox_fixture', dpaReference: null },
+          rawAiExtractionJson: { totalAmount: '1350.00', modelUsed: 'gemini-3.1-flash-lite' },
+          humanGroundTruthJson: { totalAmount: '1350.00', mathVerified: true },
+          autonomousPostingBlocked: true,
+          processingStatus: 'completed',
+        })
+        .returning();
+
+      await tx.insert(shadowPilotRuns).values({
+        runId: `shadow-bkp-run-${runId}`,
+        organizationId: orgId!,
+        evaluationReportJson: { totals: { totalDocuments: 1 }, shadowMatching: { overallAccuracy: 1 } },
+        roiReportJson: { roiStatus: 'pending_customer_baseline_or_documents' },
+        acceptanceEvaluationJson: { status: 'pending_customer_documents' },
+        modelInfoJson: { primary: 'gemini-3.1-flash-lite' },
+        datasetVersion: 'shadow-pilot',
+        runStatus: 'completed',
+        autonomousPostingEnabled: false,
+      });
+
+      await tx.insert(shadowPilotAuditLogs).values({
+        organizationId: orgId!,
+        shadowDocumentId: sDoc.id,
+        actorUid: testUid,
+        actorEmail: `${testUid}@verify.local`,
+        action: 'SHADOW_BACKUP_SEED_CREATED',
+        reason: 'Synthetic shadow record for backup/restore verification',
+        metadataJson: { shadowDocUid: sDoc.shadowDocUid },
+      });
     });
 
     // 2. Export logical snapshot artifact
@@ -179,11 +284,38 @@ async function runBackupRestoreVerification() {
       const invs = await tx.select().from(invoices).where(eq(invoices.organizationId, orgId!));
       const lines = await tx.select().from(invoiceLines).where(eq(invoiceLines.organizationId, orgId!));
       const logs = await tx.select().from(auditLogs).where(eq(auditLogs.organizationId, orgId!));
-      return { documents: docs, extractions: exts, invoices: invs, invoiceLines: lines, auditLogs: logs };
+      const spOnboardings = await tx
+        .select()
+        .from(shadowPartnerOnboardings)
+        .where(eq(shadowPartnerOnboardings.organizationId, orgId!));
+      const spDocs = await tx
+        .select()
+        .from(shadowPilotDocuments)
+        .where(eq(shadowPilotDocuments.organizationId, orgId!));
+      const spRuns = await tx
+        .select()
+        .from(shadowPilotRuns)
+        .where(eq(shadowPilotRuns.organizationId, orgId!));
+      const spAudits = await tx
+        .select()
+        .from(shadowPilotAuditLogs)
+        .where(eq(shadowPilotAuditLogs.organizationId, orgId!));
+
+      return {
+        documents: docs,
+        extractions: exts,
+        invoices: invs,
+        invoiceLines: lines,
+        auditLogs: logs,
+        shadowPartnerOnboardings: spOnboardings,
+        shadowPilotDocuments: spDocs,
+        shadowPilotRuns: spRuns,
+        shadowPilotAuditLogs: spAudits,
+      };
     });
 
     const artifact: LogicalBackupArtifact = {
-      schemaVersion: 'phase3.1-rls-obj-v2',
+      schemaVersion: 'phase4.6-rls-shadow-v3',
       createdAt: new Date().toISOString(),
       organizationId: orgId,
       checksumSha256: canonicalPayloadHash(snapshotTables),
@@ -199,7 +331,7 @@ async function runBackupRestoreVerification() {
       throw new Error('Backup artifact SHA-256 verification failed.');
     }
 
-    // 4. Simulate database data loss for the isolated synthetic org (archived object remains intact)
+    // 4. Simulate database data loss (core via RLS + shadow via authorized governance purge)
     await withOrgRlsContext(orgId, async (tx) => {
       await tx.delete(invoiceLines).where(eq(invoiceLines.organizationId, orgId!));
       await tx.delete(invoices).where(eq(invoices.organizationId, orgId!));
@@ -207,16 +339,21 @@ async function runBackupRestoreVerification() {
       await tx.delete(auditLogs).where(eq(auditLogs.organizationId, orgId!));
       await tx.delete(documents).where(eq(documents.organizationId, orgId!));
     });
+    await runAdminAuthorizedShadowWipe(adminPool, orgId);
 
     const afterLossCount = await withOrgRlsContext(orgId, async (tx) => {
       const rows = await tx.select().from(documents).where(eq(documents.organizationId, orgId!));
-      return rows.length;
+      const sRows = await tx
+        .select()
+        .from(shadowPilotDocuments)
+        .where(eq(shadowPilotDocuments.organizationId, orgId!));
+      return rows.length + sRows.length;
     });
     if (afterLossCount !== 0) {
-      throw new Error(`Expected 0 documents after simulated loss, found ${afterLossCount}`);
+      throw new Error(`Expected 0 docs after simulated loss, found ${afterLossCount}`);
     }
 
-    // 5. Restore all tables inside a single atomic RLS-scoped transaction
+    // 5. Restore all 9 tables inside a single atomic RLS-scoped transaction
     await withOrgRlsContext(orgId, async (tx) => {
       for (const d of loaded.tables.documents) {
         await tx.insert(documents).values({
@@ -254,16 +391,72 @@ async function runBackupRestoreVerification() {
           createdAt: new Date(log.createdAt),
         });
       }
+      for (const ob of loaded.tables.shadowPartnerOnboardings) {
+        await tx.insert(shadowPartnerOnboardings).values({
+          ...ob,
+          dpaExecutedAt: ob.dpaExecutedAt ? new Date(ob.dpaExecutedAt) : null,
+          createdAt: new Date(ob.createdAt),
+          updatedAt: new Date(ob.updatedAt),
+        });
+      }
+      for (const sd of loaded.tables.shadowPilotDocuments) {
+        await tx.insert(shadowPilotDocuments).values({
+          ...sd,
+          retentionUntil: new Date(sd.retentionUntil),
+          softDeletedAt: sd.softDeletedAt ? new Date(sd.softDeletedAt) : null,
+          createdAt: new Date(sd.createdAt),
+          updatedAt: new Date(sd.updatedAt),
+        });
+      }
+      for (const sr of loaded.tables.shadowPilotRuns) {
+        await tx.insert(shadowPilotRuns).values({
+          ...sr,
+          createdAt: new Date(sr.createdAt),
+          updatedAt: new Date(sr.updatedAt),
+        });
+      }
+      for (const sa of loaded.tables.shadowPilotAuditLogs) {
+        await tx.insert(shadowPilotAuditLogs).values({
+          ...sa,
+          createdAt: new Date(sa.createdAt),
+        });
+      }
     });
 
-    // 6. Verify restored row counts, exact financial totals, audit logs, AND archived object continuity
+    // 6. Verify restored counts, totals, immutability, AND object continuity
     const restored = await withOrgRlsContext(orgId, async (tx) => {
       const docs = await tx.select().from(documents).where(eq(documents.organizationId, orgId!));
       const exts = await tx.select().from(extractions).where(eq(extractions.organizationId, orgId!));
       const invs = await tx.select().from(invoices).where(eq(invoices.organizationId, orgId!));
       const lines = await tx.select().from(invoiceLines).where(eq(invoiceLines.organizationId, orgId!));
       const logs = await tx.select().from(auditLogs).where(eq(auditLogs.organizationId, orgId!));
-      return { documents: docs, extractions: exts, invoices: invs, invoiceLines: lines, auditLogs: logs };
+      const spOnboardings = await tx
+        .select()
+        .from(shadowPartnerOnboardings)
+        .where(eq(shadowPartnerOnboardings.organizationId, orgId!));
+      const spDocs = await tx
+        .select()
+        .from(shadowPilotDocuments)
+        .where(eq(shadowPilotDocuments.organizationId, orgId!));
+      const spRuns = await tx
+        .select()
+        .from(shadowPilotRuns)
+        .where(eq(shadowPilotRuns.organizationId, orgId!));
+      const spAudits = await tx
+        .select()
+        .from(shadowPilotAuditLogs)
+        .where(eq(shadowPilotAuditLogs.organizationId, orgId!));
+      return {
+        documents: docs,
+        extractions: exts,
+        invoices: invs,
+        invoiceLines: lines,
+        auditLogs: logs,
+        shadowPartnerOnboardings: spOnboardings,
+        shadowPilotDocuments: spDocs,
+        shadowPilotRuns: spRuns,
+        shadowPilotAuditLogs: spAudits,
+      };
     });
 
     if (
@@ -271,7 +464,11 @@ async function runBackupRestoreVerification() {
       restored.extractions.length !== 1 ||
       restored.invoices.length !== 1 ||
       restored.invoiceLines.length !== 1 ||
-      restored.auditLogs.length !== 1
+      restored.auditLogs.length !== 1 ||
+      restored.shadowPartnerOnboardings.length !== 1 ||
+      restored.shadowPilotDocuments.length !== 1 ||
+      restored.shadowPilotRuns.length !== 1 ||
+      restored.shadowPilotAuditLogs.length !== 1
     ) {
       throw new Error('Restored row counts did not match pre-backup snapshot.');
     }
@@ -288,8 +485,16 @@ async function runBackupRestoreVerification() {
       expectedSha256: restoredDoc.sha256Hash,
       backend: storageBackend,
     });
-    if (!retrievedBytes.equals(syntheticPdf)) {
-      throw new Error('Restored document object bytes did not match original archived PDF.');
+    const retrievedShadowBytes = await readImmutableDocument(
+      restored.shadowPilotDocuments[0].storageObjectKey,
+      {
+        organizationId: orgId,
+        expectedSha256: restored.shadowPilotDocuments[0].sha256Hash,
+        backend: storageBackend,
+      },
+    );
+    if (!retrievedBytes.equals(syntheticPdf) || !retrievedShadowBytes.equals(syntheticPdf)) {
+      throw new Error('Restored document object bytes did not match original archived PDFs.');
     }
 
     console.log(
@@ -306,6 +511,10 @@ async function runBackupRestoreVerification() {
             invoices: restored.invoices.length,
             invoiceLines: restored.invoiceLines.length,
             auditLogs: restored.auditLogs.length,
+            shadowPartnerOnboardings: restored.shadowPartnerOnboardings.length,
+            shadowPilotDocuments: restored.shadowPilotDocuments.length,
+            shadowPilotRuns: restored.shadowPilotRuns.length,
+            shadowPilotAuditLogs: restored.shadowPilotAuditLogs.length,
           },
           restoredTotalAmount: String(restored.invoices[0].totalAmount),
         },
@@ -315,16 +524,18 @@ async function runBackupRestoreVerification() {
     );
   } finally {
     await fs.unlink(backupFile).catch(() => {});
-    if (orgId !== null && storedObjectKey) {
-      await deleteArchivedDocument({
-        organizationId: orgId,
-        objectKey: storedObjectKey,
-        forceBypassRetention: true,
-        backend: storageBackend,
-      }).catch(() => {});
-    }
-    await fs.rm(tempStorageDir, { recursive: true, force: true }).catch(() => {});
     if (orgId !== null) {
+      for (const k of [storedObjectKey, storedShadowKey]) {
+        if (k) {
+          await deleteArchivedDocument({
+            organizationId: orgId,
+            objectKey: k,
+            forceBypassRetention: true,
+            backend: storageBackend,
+          }).catch(() => {});
+        }
+      }
+      await runAdminAuthorizedShadowWipe(adminPool, orgId).catch(() => {});
       await withOrgRlsContext(orgId, async (tx) => {
         await tx.delete(invoiceLines).where(eq(invoiceLines.organizationId, orgId!));
         await tx.delete(invoices).where(eq(invoices.organizationId, orgId!));
@@ -337,6 +548,7 @@ async function runBackupRestoreVerification() {
       await db.delete(organizations).where(eq(organizations.id, orgId)).catch(() => {});
     }
     await db.delete(users).where(eq(users.uid, testUid)).catch(() => {});
+    await adminPool.end();
     await pool.end();
   }
 }

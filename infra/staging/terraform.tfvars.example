@@ -1,0 +1,13 @@
+# Staging Terraform variable inputs for locked project `distributorap-ai` (SAFE PLACEHOLDERS — NO SECRETS)
+# Copy to `terraform.tfvars` ONLY after explicit Phase 4.8B billing & provisioning authorization.
+
+gcp_project_id            = "distributorap-ai"
+gcp_project_number        = "1040942213871"
+firebase_project_id       = "distributorap-ai"
+region                    = "asia-southeast1"
+sql_edition               = "ENTERPRISE"
+sql_tier                  = "db-g1-small"
+sql_disk_size_gb          = 20
+container_image           = "asia-southeast1-docker.pkg.dev/distributorap-ai/distributorap-staging/api:staging-0.1.0"
+monthly_budget_amount_usd = "50"
+incident_response_contact = "ops@example.invalid"

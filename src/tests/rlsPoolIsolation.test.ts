@@ -15,7 +15,10 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import test, { after } from 'node:test';
+import dotenv from 'dotenv';
 import { Pool } from 'pg';
 
 const EXPECTED_TENANT_TABLES = [
@@ -42,10 +45,16 @@ const EXPECTED_TENANT_TABLES = [
   'ai_usage_logs',
   'export_batches',
   'export_items',
+  'shadow_partner_onboardings',
+  'shadow_pilot_documents',
+  'shadow_pilot_runs',
+  'shadow_pilot_audit_logs',
+  'operational_telemetry_events',
 ] as const;
 
 const singleConnPool = new Pool({
   host: process.env.SQL_HOST,
+  port: Number(process.env.SQL_PORT || 5432),
   user: process.env.SQL_USER,
   password: process.env.SQL_PASSWORD,
   database: process.env.SQL_DB_NAME,
@@ -58,7 +67,7 @@ after(async () => {
   await singleConnPool.end();
 });
 
-test('Live PostgreSQL 18.6 catalog enforces RLS on all 23 tenant tables and non-bypassing app role', async () => {
+test('Live PostgreSQL 18.7 catalog enforces RLS and FORCE RLS on all 27 tenant tables and non-bypassing app role', async () => {
   const client = await singleConnPool.connect();
   try {
     const roleRes = await client.query<{
@@ -77,12 +86,14 @@ test('Live PostgreSQL 18.6 catalog enforces RLS on all 23 tenant tables and non-
     const rlsRes = await client.query<{
       relname: string;
       relrowsecurity: boolean;
+      relforcerowsecurity: boolean;
       table_owner: string;
       policy_count: string;
     }>(
       `SELECT
          c.relname,
          c.relrowsecurity,
+         c.relforcerowsecurity,
          pg_get_userbyid(c.relowner) AS table_owner,
          (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname) AS policy_count
        FROM pg_class c
@@ -100,6 +111,7 @@ test('Live PostgreSQL 18.6 catalog enforces RLS on all 23 tenant tables and non-
 
     for (const row of rlsRes.rows) {
       assert.equal(row.relrowsecurity, true, `RLS must be enabled on ${row.relname}`);
+      assert.equal(row.relforcerowsecurity, true, `FORCE ROW LEVEL SECURITY must be enabled on ${row.relname}`);
       assert.ok(Number(row.policy_count) >= 1, `At least 1 RLS policy must exist on ${row.relname}`);
       assert.notEqual(
         row.table_owner,
@@ -283,8 +295,105 @@ test('Live PostgreSQL pooled connection (max=1) strictly isolates SELECT/INSERT/
         c.release();
       }
     }
+
+    // 6. Verify Phase 4.6 shadow_pilot_documents & shadow_pilot_runs strict pooled RLS isolation
+    {
+      const c = await singleConnPool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query(`SELECT set_config('app.current_org_id', $1, true)`, [String(orgAId)]);
+        await c.query(
+          `INSERT INTO shadow_pilot_documents (
+            shadow_doc_uid, organization_id, packet_id, document_type, original_filename,
+            mime_type, file_size_bytes, sha256_hash, storage_provider, storage_object_key,
+            upload_state, retention_until, provenance_json
+          ) VALUES ($1, $2, 'PKT-RLS-A', 'invoice', 'alpha.pdf', 'application/pdf', 120, $3, 'local_dev', $4, 'committed', NOW() + interval '90 days', '{}'::jsonb)`,
+          [`SDOC-RLS-A-${runId}`, orgAId, 'a'.repeat(64), `orgs/${orgAId}/shadow-pilot/alpha.pdf`],
+        );
+        await c.query(
+          `INSERT INTO shadow_pilot_runs (run_id, organization_id, evaluation_report_json, autonomous_posting_enabled)
+           VALUES ($1, $2, '{}'::jsonb, false)`,
+          [`rls-run-a-${runId}`, orgAId],
+        );
+        await c.query('COMMIT');
+
+        // Without set_config, pooled connection sees 0 shadow docs & runs
+        const noCtxDocs = await c.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM shadow_pilot_documents`,
+        );
+        assert.equal(Number(noCtxDocs.rows[0].count), 0);
+
+        // Switching to Org B cannot see Org A shadow docs/runs and cannot forge Org A shadow inserts
+        await c.query('BEGIN');
+        await c.query(`SELECT set_config('app.current_org_id', $1, true)`, [String(orgBId)]);
+        const crossShadow = await c.query(
+          `SELECT id FROM shadow_pilot_documents WHERE shadow_doc_uid = $1`,
+          [`SDOC-RLS-A-${runId}`],
+        );
+        assert.equal(crossShadow.rows.length, 0);
+        const crossRuns = await c.query(
+          `SELECT id FROM shadow_pilot_runs WHERE run_id = $1`,
+          [`rls-run-a-${runId}`],
+        );
+        assert.equal(crossRuns.rows.length, 0);
+        await assert.rejects(
+          async () => {
+            await c.query('SAVEPOINT sp_shadow_cross');
+            try {
+              await c.query(
+                `INSERT INTO shadow_pilot_documents (
+                  shadow_doc_uid, organization_id, packet_id, document_type, original_filename,
+                  mime_type, file_size_bytes, sha256_hash, storage_provider, storage_object_key,
+                  upload_state, retention_until, provenance_json
+                ) VALUES ($1, $2, 'PKT-FORGE', 'invoice', 'forge.pdf', 'application/pdf', 100, $3, 'local_dev', $4, 'committed', NOW() + interval '90 days', '{}'::jsonb)`,
+                [`SDOC-FORGE-${runId}`, orgAId, 'f'.repeat(64), `orgs/${orgAId}/shadow-pilot/forge.pdf`],
+              );
+            } catch (err) {
+              await c.query('ROLLBACK TO SAVEPOINT sp_shadow_cross');
+              throw err;
+            }
+          },
+          (err: unknown) => (err as { code?: string })?.code === '42501',
+        );
+        await c.query('COMMIT');
+      } finally {
+        c.release();
+      }
+    }
   } finally {
-    // Cleanup synthetic rows cleanly
+    // Cleanup synthetic rows cleanly (using admin governance purge for restricted shadow tables)
+    const adminEnvRaw = await fs
+      .readFile(path.resolve(process.cwd(), '.env.admin'), 'utf8')
+      .catch(() => null);
+    if (adminEnvRaw && (orgAId || orgBId)) {
+      const parsed = dotenv.parse(adminEnvRaw);
+      const adminPool = new Pool({
+        host: process.env.SQL_HOST || '127.0.0.1',
+        port: Number(process.env.SQL_PORT || 5432),
+        database: process.env.SQL_DB_NAME || 'distributorap_dev',
+        user: parsed.SQL_ADMIN_USER || 'postgres',
+        password: parsed.SQL_ADMIN_PASSWORD || '',
+        max: 1,
+      });
+      const ac = await adminPool.connect();
+      try {
+        await ac.query('BEGIN');
+        await ac.query(`SELECT set_config('app.shadow_governance_purge', 'authorized', true)`);
+        for (const oid of [orgAId, orgBId].filter((v): v is number => Boolean(v))) {
+          await ac.query(`SELECT set_config('app.current_org_id', $1, true)`, [String(oid)]);
+          await ac.query(`DELETE FROM shadow_pilot_audit_logs WHERE organization_id = $1`, [oid]);
+          await ac.query(`DELETE FROM shadow_pilot_runs WHERE organization_id = $1`, [oid]);
+          await ac.query(`DELETE FROM shadow_pilot_documents WHERE organization_id = $1`, [oid]);
+          await ac.query(`DELETE FROM shadow_partner_onboardings WHERE organization_id = $1`, [oid]);
+        }
+        await ac.query('COMMIT');
+      } catch {
+        await ac.query('ROLLBACK').catch(() => {});
+      } finally {
+        ac.release();
+        await adminPool.end();
+      }
+    }
     if (orgAId) {
       const c = await singleConnPool.connect();
       try {

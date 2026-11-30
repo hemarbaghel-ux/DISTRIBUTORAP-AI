@@ -4,5 +4,15 @@ dist/
 coverage/
 .DS_Store
 *.log
+*.dump
+*.tsbuildinfo
 .env*
 !.env.example
+workspace/
+.aistudio/
+.agents/
+infra/**/.terraform/
+infra/**/*.tfstate
+infra/**/*.tfstate.*
+infra/**/terraform.tfvars
+!infra/**/terraform.tfvars.example

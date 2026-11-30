@@ -1,0 +1,232 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1754 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(SUPPLIER INVOICE                                          Page 1 of 3) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(VENDOR : Harborview MRO Distributors PLC) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(TAX ID : GB-492018371) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(ADDRESS: 18 Dockside Estate, Manchester M17 1AB) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(BUYER  : Midwest Meridian Industrial Group - 4500 Freight Terminal Pkwy, Indianapolis, IN 46241) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(DOC #  : HO-INV-303    |    PO REF: HO-PO-303) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+(DATE   : 2026-11-07    |    DUE   : 2026-12-07    |    CURR: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+( 1 ACS-LOGGER-USB     Single-Use Temp Logger U       4 BX       68.00     272.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+( 2 SCR-BUFFER-PH7     pH 7.00 Calibration Buff       7 CS       44.20     309.40) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+( 3 SCR-GLOVE-NITR     Chemical Nitrile Gloves       10 BX       29.50     295.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+( 4 BTP-PALLET-4840    Heat-Treated GMA Wood Pa      13 BDL     210.00    2730.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+( 5 BTP-CRATE-STRP     Polyester Strapping 5/8       16 RL       76.00    1216.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 528 Tm
+() Tj
+/F1 9.5 Tf
+1 0 0 1 36 514 Tm
+(Continued on Page 2 of 3...) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 1754 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(SUPPLIER INVOICE                                          Page 2 of 3) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(VENDOR : Harborview MRO Distributors PLC) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(TAX ID : GB-492018371) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(ADDRESS: 18 Dockside Estate, Manchester M17 1AB) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(BUYER  : Midwest Meridian Industrial Group - 4500 Freight Terminal Pkwy, Indianapolis, IN 46241) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(DOC #  : HO-INV-303    |    PO REF: HO-PO-303) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+(DATE   : 2026-11-07    |    DUE   : 2026-12-07    |    CURR: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+( 6 DMS-GAUGE-0100     Digital Pressure Gauge 0      19 EA      124.00    2356.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+( 7 DMS-PROBE-RTD      PT100 Stainless Temp Pro      22 EA       58.40    1284.80) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+( 8 HMD-VALVE-075BR    Brass Check Valve 3/4 BS      25 BX       96.00    2400.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+( 9 HMD-FILTER-5MIC    Pleated Sediment Cartrid      28 CS       84.00    2352.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+(10 VPM-CNC-TOOL12-P2  Carbide End Mill 12mm 4-      31 EA       34.50    1069.50) Tj
+/F1 9.5 Tf
+1 0 0 1 36 528 Tm
+() Tj
+/F1 9.5 Tf
+1 0 0 1 36 514 Tm
+(Continued on Page 3 of 3...) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 2179 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(SUPPLIER INVOICE                                          Page 3 of 3) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(VENDOR : Harborview MRO Distributors PLC) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(TAX ID : GB-492018371) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(ADDRESS: 18 Dockside Estate, Manchester M17 1AB) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(BUYER  : Midwest Meridian Industrial Group - 4500 Freight Terminal Pkwy, Indianapolis, IN 46241) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(DOC #  : HO-INV-303    |    PO REF: HO-PO-303) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+(DATE   : 2026-11-07    |    DUE   : 2026-12-07    |    CURR: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+(11 VPM-COOL-DRUM55-P2  Synthetic CNC Coolant 55      34 CS      185.00    6290.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+(12 ACS-TOTE-64L-P2    Insulated Cold Chain Tot      37 CS       92.00    3404.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+(13 ACS-LOGGER-USB-P2  Single-Use Temp Logger U      40 BX       68.00    2720.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+(                                        Subtotal \(USD\):     26698.70) Tj
+/F1 9.5 Tf
+1 0 0 1 36 528 Tm
+(                                        Tax      \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 514 Tm
+(                                        Freight  \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 500 Tm
+(                                        Discount \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 486 Tm
+(                                        TOTAL    \(USD\):     26698.70) Tj
+/F1 9.5 Tf
+1 0 0 1 36 472 Tm
+(==============================================================================) Tj
+ET
+endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000195 00000 n 
+0000000268 00000 n 
+0000000404 00000 n 
+0000002210 00000 n 
+0000002346 00000 n 
+0000004152 00000 n 
+0000004289 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+6521
+%%EOF

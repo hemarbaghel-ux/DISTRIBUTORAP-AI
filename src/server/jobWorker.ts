@@ -1,16 +1,20 @@
+import crypto from 'node:crypto';
 import {
+  claimNextAvailableProcessingJob,
   claimProcessingJob,
   finalizeDocumentExtraction,
   getDocumentProcessingJob,
+  heartbeatProcessingJob,
   markDocumentProcessingFailed,
   recordAiUsageLog,
 } from '../db/repository.ts';
 import { DocumentRecord, ProcessingJobRecord } from '../types/ap.ts';
 import { extractStructuredDocument } from './geminiService.ts';
 import { logEvent } from './logger.ts';
+import { metricsCollector } from './observabilityMetrics.ts';
 import { getStorageBackend, readImmutableDocument, StorageBackend } from './storageService.ts';
 
-const DEFAULT_JOB_TIMEOUT_MS = Number(process.env.JOB_PROCESSING_TIMEOUT_MS || 60_000);
+const DEFAULT_JOB_TIMEOUT_MS = Number(process.env.JOB_PROCESSING_TIMEOUT_MS || 90_000);
 const DEFAULT_RETRY_BASE_DELAY_MS = 1_500;
 
 export interface JobDispatchPayload {
@@ -134,6 +138,9 @@ export interface ProcessingJobWorkerOptions {
   resolveStorage: () => StorageBackend;
   extractDocumentFn: typeof extractStructuredDocument;
   dispatcher?: JobDispatcher;
+  workerInstanceId?: string;
+  leaseDurationMs?: number;
+  heartbeatIntervalMs?: number;
   timeoutMs?: number;
   retryBaseDelayMs?: number;
   autoRetryOnAsyncFailure?: boolean;
@@ -141,7 +148,7 @@ export interface ProcessingJobWorkerOptions {
 
 /**
  * Decoupled asynchronous document processing worker enforcing:
- * - Atomic PostgreSQL job claiming (prevents concurrent duplicate runs)
+ * - Atomic PostgreSQL job claiming with leases & heartbeats (multi-instance safe)
  * - Per-job execution timeout guard
  * - Immutable archived source-document SHA-256 verification before extraction
  * - Safe exponential-backoff retries without duplicating documents/invoices
@@ -151,6 +158,9 @@ export class ProcessingJobWorker {
   private readonly resolveStorage: () => StorageBackend;
   private readonly extractDocumentFn: typeof extractStructuredDocument;
   readonly dispatcher: JobDispatcher;
+  readonly workerInstanceId: string;
+  private readonly leaseDurationMs: number;
+  private readonly heartbeatIntervalMs: number;
   private readonly timeoutMs: number;
   private readonly retryBaseDelayMs: number;
   private readonly autoRetryOnAsyncFailure: boolean;
@@ -159,6 +169,13 @@ export class ProcessingJobWorker {
     this.resolveStorage = options.resolveStorage;
     this.extractDocumentFn = options.extractDocumentFn;
     this.dispatcher = options.dispatcher ?? new InProcessJobDispatcher();
+    this.workerInstanceId =
+      options.workerInstanceId ?? `inst-${process.pid}-${crypto.randomUUID().slice(0, 8)}`;
+    this.leaseDurationMs = Math.max(2_000, options.leaseDurationMs ?? 90_000);
+    this.heartbeatIntervalMs = Math.max(
+      500,
+      options.heartbeatIntervalMs ?? Math.floor(this.leaseDurationMs / 3),
+    );
     this.timeoutMs = Math.max(50, options.timeoutMs ?? DEFAULT_JOB_TIMEOUT_MS);
     this.retryBaseDelayMs = Math.max(10, options.retryBaseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS);
     this.autoRetryOnAsyncFailure = options.autoRetryOnAsyncFailure ?? true;
@@ -204,8 +221,49 @@ export class ProcessingJobWorker {
       actorUid: params.actorUid,
       actorEmail: params.actorEmail,
       allowRetryFromFailed: true,
+      workerInstanceId: this.workerInstanceId,
+      leaseDurationMs: this.leaseDurationMs,
     });
 
+    return this.runClaimedJob(claim, params);
+  }
+
+  /**
+   * Atomically claims and executes the next queued, retry-eligible, or lease-expired job
+   * for an organization using PostgreSQL `FOR UPDATE SKIP LOCKED`.
+   */
+  async processNextAvailableJob(params: {
+    organizationId: number;
+    actorUid: string;
+    actorEmail: string;
+    isDuplicateHash?: boolean;
+    scheduleAutoRetry?: boolean;
+  }): Promise<JobExecutionResult | null> {
+    const claim = await claimNextAvailableProcessingJob({
+      organizationId: params.organizationId,
+      workerInstanceId: this.workerInstanceId,
+      leaseDurationMs: this.leaseDurationMs,
+      actorUid: params.actorUid,
+      actorEmail: params.actorEmail,
+    });
+    if (!claim) return null;
+    return this.runClaimedJob(claim, {
+      ...params,
+      jobId: Number(claim.job?.id ?? 0),
+    });
+  }
+
+  private async runClaimedJob(
+    claim: Awaited<ReturnType<typeof claimProcessingJob>>,
+    params: {
+      organizationId: number;
+      jobId: number;
+      actorUid: string;
+      actorEmail: string;
+      isDuplicateHash?: boolean;
+      scheduleAutoRetry?: boolean;
+    },
+  ): Promise<JobExecutionResult> {
     if (!claim.claimed) {
       return {
         executed: false,
@@ -216,7 +274,16 @@ export class ProcessingJobWorker {
 
     const { document: docInfo, job } = claim;
     const startedAt = Date.now();
+    const workerAbort = new AbortController();
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const heartbeatHandle = setInterval(() => {
+      void heartbeatProcessingJob({
+        organizationId: params.organizationId,
+        jobId: Number(job.id),
+        workerInstanceId: this.workerInstanceId,
+        leaseDurationMs: this.leaseDurationMs,
+      }).catch(() => {});
+    }, this.heartbeatIntervalMs);
 
     try {
       const storage = this.resolveStorage();
@@ -226,16 +293,26 @@ export class ProcessingJobWorker {
         backend: storage,
       });
 
+      // Avoid nested retry multiplication: in async queue mode the worker schedules retries across jobs,
+      // so each job execution uses maxRetries: 0; in sync mode, allow bounded in-request retries.
+      const perJobMaxRetries = params.scheduleAutoRetry ? 0 : 2;
       const outcome = await Promise.race([
         this.extractDocumentFn(
           bytes,
           docInfo.mimeType,
           docInfo.originalFilename,
           docInfo.documentType,
-          { isDuplicateHash: Boolean(params.isDuplicateHash), timeoutMs: this.timeoutMs },
+          {
+            isDuplicateHash: Boolean(params.isDuplicateHash),
+            timeoutMs: this.timeoutMs,
+            totalTimeoutMs: this.timeoutMs,
+            maxRetries: perJobMaxRetries,
+            abortSignal: workerAbort.signal,
+          },
         ),
         new Promise<never>((_resolve, reject) => {
           timeoutHandle = setTimeout(() => {
+            workerAbort.abort();
             reject(
               new Error(
                 `JOB_PROCESSING_TIMEOUT: Document job ${job.id} exceeded ${this.timeoutMs}ms limit.`,
@@ -245,6 +322,13 @@ export class ProcessingJobWorker {
         }),
       ]);
       if (timeoutHandle) clearTimeout(timeoutHandle);
+      clearInterval(heartbeatHandle);
+      metricsCollector.recordAiExtraction({
+        success: true,
+        attempts: outcome.usage.attempts,
+        totalTokens: outcome.usage.totalTokens,
+      });
+      metricsCollector.recordJobDuration(Date.now() - startedAt);
 
       await recordAiUsageLog({
         organizationId: params.organizationId,
@@ -273,7 +357,14 @@ export class ProcessingJobWorker {
       };
     } catch (error: unknown) {
       if (timeoutHandle) clearTimeout(timeoutHandle);
+      clearInterval(heartbeatHandle);
       const errMsg = error instanceof Error ? error.message : 'Document processing failed.';
+      metricsCollector.recordAiExtraction({
+        success: false,
+        attempts: 1,
+        timedOut: errMsg.includes('JOB_PROCESSING_TIMEOUT') || errMsg.includes('TIMEOUT'),
+      });
+      metricsCollector.recordJobDuration(Date.now() - startedAt);
 
       await recordAiUsageLog({
         organizationId: params.organizationId,

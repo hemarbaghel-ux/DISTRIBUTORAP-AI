@@ -1,0 +1,109 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 2655 >>
+stream
+BT
+/F2 10 Tf
+1 0 0 1 36 752 Tm
+(SUPPLIER INVOICE [WHOLESALE B2B]                 Page 1 of 1) Tj
+/F1 9.5 Tf
+1 0 0 1 36 738 Tm
+(Supplier: Delta Metrology Sensors Co. | Tax ID: 95-1208473) Tj
+/F1 9.5 Tf
+1 0 0 1 36 724 Tm
+(From: 780 Calibration Pkwy, Austin, TX 78758) Tj
+/F1 9.5 Tf
+1 0 0 1 36 710 Tm
+(Bill/Ship To: Midwest Meridian Industrial Group \(4500 Freight Terminal Pkwy, Indianapolis, IN 46241\)) Tj
+/F1 9.5 Tf
+1 0 0 1 36 696 Tm
+(Doc#: HO-INV-351   PO Ref: HO-PO-351   Date: 2026-11-08   Due: 2026-12-08   Curr: USD) Tj
+/F1 9.5 Tf
+1 0 0 1 36 682 Tm
+(#  SKU            Description                Qty     UOM  UnitPrice  LineTotal) Tj
+/F1 9.5 Tf
+1 0 0 1 36 668 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 654 Tm
+( 1 ACS-TOTE-64L       Insulated Cold Chain Tot       3 CS       92.00     276.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 640 Tm
+( 2 ACS-LOGGER-USB     Single-Use Temp Logger U       6 BX       68.00     408.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 626 Tm
+( 3 SCR-BUFFER-PH7     pH 7.00 Calibration Buff       9 CS       44.20     397.80) Tj
+/F1 9.5 Tf
+1 0 0 1 36 612 Tm
+( 4 SCR-GLOVE-NITR     Chemical Nitrile Gloves       12 BX       29.50     354.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 598 Tm
+( 5 BTP-PALLET-4840    Heat-Treated GMA Wood Pa      15 BDL     210.00    3150.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 584 Tm
+( 6 BTP-CRATE-STRP     Polyester Strapping 5/8       18 RL       76.00    1368.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 570 Tm
+( 7 DMS-GAUGE-0100     Digital Pressure Gauge 0      21 EA      124.00    2604.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 556 Tm
+( 8 DMS-PROBE-RTD      PT100 Stainless Temp Pro      24 EA       58.40    1401.60) Tj
+/F1 9.5 Tf
+1 0 0 1 36 542 Tm
+( 9 HMD-VALVE-075BR    Brass Check Valve 3/4 BS      27 BX       96.00    2592.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 528 Tm
+(10 HMD-FILTER-5MIC    Pleated Sediment Cartrid      30 CS       84.00    2520.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 514 Tm
+(------------------------------------------------------------------------------) Tj
+/F1 9.5 Tf
+1 0 0 1 36 500 Tm
+(                                        Subtotal \(USD\):     15071.40) Tj
+/F1 9.5 Tf
+1 0 0 1 36 486 Tm
+(                                        Tax      \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 472 Tm
+(                                        Freight  \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 458 Tm
+(                                        Discount \(USD\):         0.00) Tj
+/F1 9.5 Tf
+1 0 0 1 36 444 Tm
+(                                        TOTAL    \(USD\):     15071.40) Tj
+/F1 9.5 Tf
+1 0 0 1 36 430 Tm
+(==============================================================================) Tj
+ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000183 00000 n 
+0000000256 00000 n 
+0000000392 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+3099
+%%EOF

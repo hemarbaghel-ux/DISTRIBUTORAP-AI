@@ -720,7 +720,7 @@ test('Full 16-Step Authenticated End-to-End AP Lifecycle, Dual Approval, Idempot
     'retry-test-inv.pdf',
     'invoice',
   );
-  assert.equal(failRes.status, 500);
+  assert.equal(failRes.status, 503);
 
   const docsAfterFail = await fetch(`${baseUrl}/api/orgs/${stagingOrgId}/documents`, {
     headers: revHeaders,

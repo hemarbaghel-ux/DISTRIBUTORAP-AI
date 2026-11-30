@@ -29,7 +29,61 @@ export type StorageErrorCode =
   | 'RETENTION_LOCKED'
   | 'CROSS_ORG_STORAGE_VIOLATION'
   | 'INVALID_STORAGE_KEY'
+  | 'INVALID_CONTENT_TYPE'
+  | 'FILE_TOO_LARGE'
   | 'STORAGE_CONFIG_ERROR';
+
+export interface StorageObjectMetadata {
+  sizeBytes: number | null;
+  contentType: string | null;
+  sha256Hash: string | null;
+  retentionUntil: string | null;
+  generation: string | null;
+}
+
+function validateImmutableUploadInputs(params: {
+  organizationId: number;
+  objectKey: string;
+  buffer: Buffer;
+  mimeType: string;
+  sha256Hash: string;
+  expectedSizeBytes?: number;
+}): void {
+  assertStorageKeyBelongsToOrg(params.objectKey, params.organizationId);
+  const normalizedMime = params.mimeType.toLowerCase();
+  if (!ALLOWED_MIME_TO_EXT[normalizedMime] || !isAllowedDocumentMime(normalizedMime)) {
+    throw new StorageError('INVALID_CONTENT_TYPE', `Unsupported document MIME type: ${params.mimeType}`);
+  }
+  if (!params.buffer || params.buffer.length === 0) {
+    throw new StorageError('FILE_TOO_LARGE', 'Cannot store empty 0-byte object.');
+  }
+  if (params.buffer.length > MAX_DOCUMENT_SIZE_BYTES) {
+    throw new StorageError(
+      'FILE_TOO_LARGE',
+      `Object size (${params.buffer.length} bytes) exceeds 15 MB maximum limit.`,
+    );
+  }
+  if (
+    params.expectedSizeBytes !== undefined &&
+    params.buffer.length !== params.expectedSizeBytes
+  ) {
+    throw new StorageError(
+      'INTEGRITY_MISMATCH',
+      `Object size (${params.buffer.length}) does not match expected size (${params.expectedSizeBytes}).`,
+    );
+  }
+  const computed = computeSha256(params.buffer);
+  if (computed.toLowerCase() !== params.sha256Hash.trim().toLowerCase()) {
+    throw new StorageError(
+      'INTEGRITY_MISMATCH',
+      `Uploaded payload SHA-256 (${computed}) does not match expected SHA-256 (${params.sha256Hash}).`,
+    );
+  }
+  const sig = validateFileMagicBytes(params.buffer, normalizedMime);
+  if (!sig.valid) {
+    throw new StorageError('INVALID_CONTENT_TYPE', sig.reason ?? 'Invalid file signature.');
+  }
+}
 
 export class StorageError extends Error {
   readonly code: StorageErrorCode;
@@ -62,8 +116,11 @@ export interface StorageBackend {
     mimeType: string;
     sha256Hash: string;
     retentionUntil: Date;
+    expectedSizeBytes?: number;
   }): Promise<{ generation: string | null }>;
   getObjectBytes(objectKey: string): Promise<Buffer>;
+  exists(objectKey: string): Promise<boolean>;
+  getObjectMetadata(objectKey: string): Promise<StorageObjectMetadata>;
   getSignedReadUrl(objectKey: string, ttlSeconds: number): Promise<string | null>;
   deleteObject(objectKey: string): Promise<void>;
   healthCheck(): Promise<{ ok: boolean; provider: 'gcs' | 'local_dev'; bucket: string | null; detail?: string }>;
@@ -107,8 +164,8 @@ export function assertStorageKeyBelongsToOrg(objectKey: string, organizationId: 
     );
   }
   const safeOrgId = String(organizationId).replace(/[^0-9]/g, '');
-  const expectedPrefix = `orgs/${safeOrgId}/`;
-  if (!normalized.startsWith(expectedPrefix)) {
+  const expectedPrefixes = [`orgs/${safeOrgId}/`, `organizations/${safeOrgId}/`];
+  if (!expectedPrefixes.some((p) => normalized.startsWith(p))) {
     throw new StorageError(
       'CROSS_ORG_STORAGE_VIOLATION',
       `Storage access denied: object key does not belong to organization ${safeOrgId}.`,
@@ -149,8 +206,9 @@ export class GcsStorageBackend implements StorageBackend {
     mimeType: string;
     sha256Hash: string;
     retentionUntil: Date;
+    expectedSizeBytes?: number;
   }): Promise<{ generation: string | null }> {
-    assertStorageKeyBelongsToOrg(params.objectKey, params.organizationId);
+    validateImmutableUploadInputs(params);
     const file = this.bucket.file(params.objectKey);
     try {
       await file.save(params.buffer, {
@@ -217,6 +275,42 @@ export class GcsStorageBackend implements StorageBackend {
         'Failed to download document from Google Cloud Storage.',
         { cause: error },
       );
+    }
+  }
+
+  async exists(objectKey: string): Promise<boolean> {
+    const file = this.bucket.file(objectKey);
+    try {
+      const [found] = await file.exists();
+      return Boolean(found);
+    } catch {
+      return false;
+    }
+  }
+
+  async getObjectMetadata(objectKey: string): Promise<StorageObjectMetadata> {
+    const file = this.bucket.file(objectKey);
+    try {
+      const [meta] = await file.getMetadata();
+      const customMeta = (meta?.metadata ?? {}) as Record<string, string | undefined>;
+      const parsedSize = meta?.size !== undefined ? Number(meta.size) : null;
+      return {
+        sizeBytes: parsedSize !== null && Number.isFinite(parsedSize) ? parsedSize : null,
+        contentType: meta?.contentType ?? null,
+        sha256Hash: customMeta.sha256 ?? null,
+        retentionUntil: customMeta.retentionUntil ?? null,
+        generation: meta?.generation ? String(meta.generation) : null,
+      };
+    } catch (error: unknown) {
+      const code = (error as { code?: number })?.code;
+      if (code === 404) {
+        throw new StorageError('OBJECT_NOT_FOUND', 'Object metadata not found in GCS.', {
+          cause: error,
+        });
+      }
+      throw new StorageError('STORAGE_UNAVAILABLE', 'Failed to read object metadata from GCS.', {
+        cause: error,
+      });
     }
   }
 
@@ -322,8 +416,9 @@ export class LocalDevStorageBackend implements StorageBackend {
     mimeType: string;
     sha256Hash: string;
     retentionUntil: Date;
+    expectedSizeBytes?: number;
   }): Promise<{ generation: string | null }> {
-    assertStorageKeyBelongsToOrg(params.objectKey, params.organizationId);
+    validateImmutableUploadInputs(params);
     const targetPath = this.resolveSafePath(params.objectKey);
     await fs.mkdir(path.dirname(targetPath), { recursive: true });
     try {
@@ -358,6 +453,45 @@ export class LocalDevStorageBackend implements StorageBackend {
         );
       }
       throw new StorageError('STORAGE_UNAVAILABLE', 'Failed to read archived document.', {
+        cause: error,
+      });
+    }
+  }
+
+  async exists(objectKey: string): Promise<boolean> {
+    const targetPath = this.resolveSafePath(objectKey);
+    try {
+      await fs.access(targetPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getObjectMetadata(objectKey: string): Promise<StorageObjectMetadata> {
+    const targetPath = this.resolveSafePath(objectKey);
+    try {
+      const stat = await fs.stat(targetPath);
+      const bytes = await fs.readFile(targetPath);
+      return {
+        sizeBytes: stat.size,
+        contentType: objectKey.endsWith('.png')
+          ? 'image/png'
+          : objectKey.endsWith('.jpg') || objectKey.endsWith('.jpeg')
+            ? 'image/jpeg'
+            : 'application/pdf',
+        sha256Hash: computeSha256(bytes),
+        retentionUntil: null,
+        generation: `local-${Math.floor(stat.mtimeMs)}`,
+      };
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code === 'ENOENT') {
+        throw new StorageError('OBJECT_NOT_FOUND', 'Object not found on local storage.', {
+          cause: error,
+        });
+      }
+      throw new StorageError('STORAGE_UNAVAILABLE', 'Failed to read object metadata.', {
         cause: error,
       });
     }
@@ -408,21 +542,102 @@ export class LocalDevStorageBackend implements StorageBackend {
 
 let activeBackend: StorageBackend | null = null;
 
-export function createConfiguredStorageBackend(): StorageBackend {
-  const gcsBucket = (process.env.GCS_BUCKET_NAME ?? '').trim();
-  const explicitBackend = (process.env.STORAGE_BACKEND ?? '').trim().toLowerCase();
-  const isProd = process.env.NODE_ENV === 'production';
-  const allowLocalFallback = process.env.ALLOW_LOCAL_STORAGE_FALLBACK === 'true';
+const VALID_GCS_BUCKET_RE = /^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$/;
+const IPV4_RE = /^\d+\.\d+\.\d+\.\d+$/;
+const VALID_STORAGE_BACKENDS = new Set(['', 'gcs', 'local']);
 
-  if (gcsBucket && explicitBackend !== 'local') {
-    return new GcsStorageBackend(gcsBucket);
-  }
-
-  if (isProd && !allowLocalFallback) {
+export function validateGcsBucketName(bucketName: string): string {
+  const trimmed = bucketName.trim();
+  if (
+    !trimmed ||
+    trimmed.includes('..') ||
+    IPV4_RE.test(trimmed) ||
+    !VALID_GCS_BUCKET_RE.test(trimmed)
+  ) {
     throw new StorageError(
       'STORAGE_CONFIG_ERROR',
-      'Production deployment requires GCS_BUCKET_NAME for private Google Cloud Storage (local filesystem fallback is disabled in production).',
+      'Invalid GCS_BUCKET_NAME format. Must be a bare lowercase bucket name (3-63 chars, no gs:// prefix or whitespace).',
     );
+  }
+  return trimmed;
+}
+
+export function createConfiguredStorageBackend(): StorageBackend {
+  const rawGcsBucket = process.env.GCS_BUCKET_NAME;
+  const gcsBucket = (rawGcsBucket ?? '').trim();
+  const explicitBackend = (process.env.STORAGE_BACKEND ?? '').trim().toLowerCase();
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowLocalFallbackRaw = (process.env.ALLOW_LOCAL_STORAGE_FALLBACK ?? '').trim().toLowerCase();
+  const rawLocation = process.env.GCS_BUCKET_LOCATION;
+  const rawProjectId = process.env.GCS_PROJECT_ID;
+
+  if (!VALID_STORAGE_BACKENDS.has(explicitBackend)) {
+    throw new StorageError(
+      'STORAGE_CONFIG_ERROR',
+      'Unsupported STORAGE_BACKEND configuration. Allowed values are "gcs" or "local" (dev/test only).',
+    );
+  }
+
+  if (rawLocation !== undefined && rawLocation.length > 0 && rawLocation.trim() === '') {
+    throw new StorageError(
+      'STORAGE_CONFIG_ERROR',
+      'Invalid GCS_BUCKET_LOCATION configuration: value must not be whitespace-only.',
+    );
+  }
+  if (rawLocation && rawLocation.trim() && !/^[a-z0-9-]+$/.test(rawLocation.trim())) {
+    throw new StorageError(
+      'STORAGE_CONFIG_ERROR',
+      'Invalid GCS_BUCKET_LOCATION format. Expected a valid GCP region identifier.',
+    );
+  }
+  if (rawProjectId !== undefined && rawProjectId.length > 0 && rawProjectId.trim() === '') {
+    throw new StorageError(
+      'STORAGE_CONFIG_ERROR',
+      'Invalid GCS_PROJECT_ID configuration: value must not be whitespace-only.',
+    );
+  }
+
+  if (isProd) {
+    if (allowLocalFallbackRaw !== '' && allowLocalFallbackRaw !== 'false') {
+      throw new StorageError(
+        'STORAGE_CONFIG_ERROR',
+        'ALLOW_LOCAL_STORAGE_FALLBACK cannot be enabled in production. Private Google Cloud Storage is mandatory.',
+      );
+    }
+    if (explicitBackend === 'local') {
+      throw new StorageError(
+        'STORAGE_CONFIG_ERROR',
+        'STORAGE_BACKEND=local is forbidden in production. Configure private Google Cloud Storage ("gcs").',
+      );
+    }
+    if (!gcsBucket) {
+      throw new StorageError(
+        'STORAGE_CONFIG_ERROR',
+        'Production deployment requires GCS_BUCKET_NAME for private Google Cloud Storage (local filesystem fallback is disabled in production).',
+      );
+    }
+    return new GcsStorageBackend(validateGcsBucketName(gcsBucket));
+  }
+
+  if (rawGcsBucket !== undefined && rawGcsBucket.length > 0 && !gcsBucket) {
+    throw new StorageError(
+      'STORAGE_CONFIG_ERROR',
+      'Invalid GCS_BUCKET_NAME configuration: value must not be whitespace-only.',
+    );
+  }
+
+  if (explicitBackend === 'gcs') {
+    if (!gcsBucket) {
+      throw new StorageError(
+        'STORAGE_CONFIG_ERROR',
+        'STORAGE_BACKEND=gcs requires a valid non-empty GCS_BUCKET_NAME.',
+      );
+    }
+    return new GcsStorageBackend(validateGcsBucketName(gcsBucket));
+  }
+
+  if (gcsBucket && explicitBackend !== 'local') {
+    return new GcsStorageBackend(validateGcsBucketName(gcsBucket));
   }
 
   return new LocalDevStorageBackend(STORAGE_ROOT);
