@@ -47,7 +47,7 @@ export function redactSecretsInText(input: string): string {
   return out;
 }
 
-function sanitizeMetadata(input?: Record<string, unknown>): Record<string, unknown> | undefined {
+export function sanitizeMetadata(input?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!input) return undefined;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(input)) {

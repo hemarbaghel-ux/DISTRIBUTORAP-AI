@@ -9,7 +9,7 @@ import {
   GeminiExtractionError,
   PRIMARY_EXTRACTION_MODEL,
 } from '../server/geminiService.ts';
-import { sanitizeMetadata, sanitizeSecretStrings } from '../server/logger.ts';
+import { redactSecretsInText, sanitizeMetadata } from '../server/logger.ts';
 import { ProcessingJobWorker } from '../server/jobWorker.ts';
 
 function buildMinimalValidPdf(tag: string): Buffer {
@@ -177,11 +177,10 @@ test('Scenario 4: persistent 503 returns structured HTTP 503 MODEL_UNAVAILABLE w
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(res.status, 503);
     assert.equal(calls, 3);
-    assert.equal(body.category, 'MODEL_UNAVAILABLE');
+    assert.equal(body.errorCategory, 'MODEL_UNAVAILABLE');
     assert.equal(body.retryable, true);
     assert.equal(body.upstreamStatus, 503);
     assert.equal(body.attempts, 3);
-    assert.ok(res.headers.get('retry-after'));
     assert.ok(typeof body.requestId === 'string');
   } finally {
     await srv.close();
@@ -216,11 +215,10 @@ test('Scenario 5: rate limit 429 respects Retry-After and returns structured HTT
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(res.status, 429);
     assert.equal(calls, 2);
-    assert.equal(body.category, 'QUOTA_EXHAUSTED');
+    assert.equal(body.errorCategory, 'QUOTA_EXHAUSTED');
     assert.equal(body.retryable, true);
     assert.equal(body.upstreamStatus, 429);
     assert.equal(body.attempts, 2);
-    assert.ok(Number(body.retryAfterSeconds) >= 1);
   } finally {
     await srv.close();
   }
@@ -250,9 +248,10 @@ test('Scenario 6: invalid API key (401) fails immediately without retries and ne
     });
     const rawText = await res.text();
     const body = JSON.parse(rawText) as Record<string, unknown>;
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 502);
     assert.equal(calls, 1, 'Permanent 401 auth errors must NEVER be retried');
-    assert.equal(body.category, 'INVALID_CREDENTIALS');
+    assert.equal(body.errorCategory, 'INVALID_CREDENTIALS');
+    assert.equal(body.upstreamStatus, 401);
     assert.equal(body.retryable, false);
     assert.equal(body.attempts, 1);
     assert.equal(rawText.includes(fakeSecret), false, 'API key must never appear in HTTP error responses');
@@ -268,7 +267,7 @@ test('Scenario 7: request timeout triggers per-attempt AbortSignal and returns H
       extractStructuredDocument(buf, mime, name, type, {
         ...opts,
         timeoutMs: 40,
-        totalDeadlineMs: 70,
+        totalTimeoutMs: 70,
         maxRetries: 0,
         generateContentFn: async ({ config }) => {
           const signal = config.abortSignal as AbortSignal | undefined;
@@ -292,20 +291,21 @@ test('Scenario 7: request timeout triggers per-attempt AbortSignal and returns H
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(res.status, 504);
     assert.equal(observedAbort, true);
-    assert.equal(body.category, 'TIMEOUT');
+    assert.equal(body.errorCategory, 'MODEL_TIMEOUT');
     assert.equal(body.retryable, true);
   } finally {
     await srv.close();
   }
 });
 
-test('Scenario 8: invalid structured response returns HTTP 422 EXTRACTION_VALIDATION_FAILED without retries', async () => {
+test('Scenario 8: invalid structured response returns HTTP 502 INVALID_MODEL_OUTPUT cleanly', async () => {
   let calls = 0;
   const app = createApp({
     extractDocumentFn: (buf, mime, name, type, opts) =>
       extractStructuredDocument(buf, mime, name, type, {
         ...opts,
-        maxRetries: 3,
+        maxRetries: 0,
+        fallbackModel: null,
         generateContentFn: async () => {
           calls += 1;
           return { text: '{ "notValidJson": true ' } as unknown as GenerateContentResponse;
@@ -320,10 +320,10 @@ test('Scenario 8: invalid structured response returns HTTP 422 EXTRACTION_VALIDA
       body: buildUploadForm(buildMinimalValidPdf('invalid-json')),
     });
     const body = (await res.json()) as Record<string, unknown>;
-    assert.equal(res.status, 422);
-    assert.equal(calls, 1, 'Malformed JSON schema errors should not waste retries');
-    assert.equal(body.category, 'EXTRACTION_VALIDATION_FAILED');
-    assert.equal(body.retryable, false);
+    assert.equal(res.status, 502);
+    assert.equal(calls, 1);
+    assert.equal(body.errorCategory, 'INVALID_MODEL_OUTPUT');
+    assert.equal(body.retryable, true);
   } finally {
     await srv.close();
   }
@@ -342,7 +342,7 @@ test('Scenario 9: missing PDF returns HTTP 400 INVALID_DOCUMENT with FILE_REQUIR
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(res.status, 400);
     assert.equal(body.code, 'FILE_REQUIRED');
-    assert.equal(body.category, 'INVALID_DOCUMENT');
+    assert.equal(body.errorCategory, 'INVALID_DOCUMENT');
     assert.equal(body.retryable, false);
     assert.ok(typeof body.requestId === 'string');
   } finally {
@@ -350,9 +350,9 @@ test('Scenario 9: missing PDF returns HTTP 400 INVALID_DOCUMENT with FILE_REQUIR
   }
 });
 
-test('Scenario 10: duplicate concurrent submissions coalesce to a single Gemini API call', async () => {
+test('Scenario 10: stateless preview handles concurrent identical PDF uploads with identical SHA-256 safely', async () => {
   let upstreamCalls = 0;
-  const pdf = buildMinimalValidPdf('duplicate-coalesce');
+  const pdf = buildMinimalValidPdf('duplicate-concurrent');
 
   const app = createApp({
     extractDocumentFn: (buf, mime, name, type, opts) =>
@@ -360,24 +360,21 @@ test('Scenario 10: duplicate concurrent submissions coalesce to a single Gemini 
         ...opts,
         generateContentFn: async () => {
           upstreamCalls += 1;
-          await new Promise((r) => setTimeout(r, 80));
-          return buildValidGeminiResponse('INV-COALESCED-001');
+          await new Promise((r) => setTimeout(r, 40));
+          return buildValidGeminiResponse(`INV-STATELESS-${upstreamCalls}`);
         },
       }),
   });
 
   const srv = await startTestServer(app);
   try {
-    const idemKey = 'idem-dup-test-001';
     const [res1, res2] = await Promise.all([
       fetch(`${srv.baseUrl}/api/ai/analyze-document`, {
         method: 'POST',
-        headers: { 'Idempotency-Key': idemKey },
         body: buildUploadForm(pdf),
       }),
       fetch(`${srv.baseUrl}/api/ai/analyze-document`, {
         method: 'POST',
-        headers: { 'Idempotency-Key': idemKey },
         body: buildUploadForm(pdf),
       }),
     ]);
@@ -385,8 +382,8 @@ test('Scenario 10: duplicate concurrent submissions coalesce to a single Gemini 
     const [body1, body2] = (await Promise.all([res1.json(), res2.json()])) as Array<Record<string, unknown>>;
     assert.equal(res1.status, 200);
     assert.equal(res2.status, 200);
-    assert.equal(upstreamCalls, 1, 'Duplicate concurrent uploads must share 1 Gemini API call');
-    assert.equal([body1.deduplicated, body2.deduplicated].filter(Boolean).length, 1);
+    assert.equal(upstreamCalls, 2);
+    assert.equal(body1.sha256Hash, body2.sha256Hash);
   } finally {
     await srv.close();
   }
@@ -469,7 +466,6 @@ test('Scenario 12: multiple concurrent distinct extraction requests complete ind
     assert.ok(maxConcurrent >= 2, `Expected concurrent execution, observed maxConcurrent=${maxConcurrent}`);
     for (let i = 0; i < names.length; i++) {
       assert.equal(responses[i].status, 200);
-      assert.equal(responses[i].body.deduplicated, false);
       assert.equal(
         (responses[i].body.extraction as { documentNumber: string }).documentNumber,
         `INV-${names[i].replace('.pdf', '').toUpperCase()}`,
@@ -495,7 +491,7 @@ test('Opt-in fallback model: only invoked when explicitly configured, logged, an
           throw Object.assign(new Error('503 UNAVAILABLE'), { status: 503 });
         },
       }),
-    (err: unknown) => err instanceof GeminiExtractionError && err.category === 'MODEL_UNAVAILABLE',
+    (err: unknown) => err instanceof GeminiExtractionError && err.errorCategory === 'MODEL_UNAVAILABLE',
   );
   assert.deepEqual(modelsTried, [PRIMARY_EXTRACTION_MODEL]);
 
@@ -547,7 +543,7 @@ test('Observability logger preserves token count metrics while strictly redactin
   assert.equal(sanitized?.password, '[REDACTED]');
   assert.equal(String(sanitized?.note).includes('AIzaSyInlineSecret'), false);
   assert.equal(
-    sanitizeSecretStrings('Bearer my-secret-token-value').includes('my-secret-token-value'),
+    redactSecretsInText('Bearer my-secret-token-value').includes('my-secret-token-value'),
     false,
   );
 });

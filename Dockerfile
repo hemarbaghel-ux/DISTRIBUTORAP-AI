@@ -9,7 +9,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY tsconfig.json vite.config.ts index.html firebase-applet-config.json ./
+COPY tsconfig.json vite.config.ts index.html ./
 COPY src/ ./src/
 COPY server.ts ./
 
@@ -29,7 +29,7 @@ RUN npm ci --omit=dev && npm install --no-save tsx@4.21.0 && npm cache clean --f
 
 # Copy built frontend and backend TypeScript entrypoint (no tests, .env, docs, or local workspace)
 COPY --from=builder /app/dist ./dist
-COPY server.ts firebase-applet-config.json ./
+COPY server.ts ./
 COPY src/ ./src/
 
 # Drop privileges to built-in unprivileged user

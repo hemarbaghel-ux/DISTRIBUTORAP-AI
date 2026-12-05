@@ -1,15 +1,15 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+
+const DISALLOWED_LEGACY_PROJECTS = new Set(['chrome-index-0knl3', 'float-ai-82239']);
 
 function resolveInitialFirebaseProjectId(): string | undefined {
   const explicit = (process.env.FIREBASE_PROJECT_ID ?? '').trim();
-  if (explicit) return explicit;
-  if (process.env.NODE_ENV === 'production') {
-    // Do not implicitly bind production to legacy applet config.
+  if (!explicit || DISALLOWED_LEGACY_PROJECTS.has(explicit)) {
+    // Never initialize Admin SDK with a disallowed legacy project; startup gates fail closed cleanly.
     return undefined;
   }
-  return (firebaseConfig.projectId || '').trim() || undefined;
+  return explicit;
 }
 
 if (!getApps().length) {

@@ -78,3 +78,14 @@ variable "incident_response_contact" {
   default     = ""
   description = "Operator contact email for monitoring notifications and external readiness gates."
 }
+
+variable "cloud_tasks_handler_url" {
+  type        = string
+  default     = ""
+  description = "HTTPS base URL of the deployed Cloud Run service for Cloud Tasks HTTP push targets (set after initial Cloud Run URL assignment)."
+
+  validation {
+    condition     = var.cloud_tasks_handler_url == "" || startswith(var.cloud_tasks_handler_url, "https://")
+    error_message = "cloud_tasks_handler_url must be empty or start with https://."
+  }
+}

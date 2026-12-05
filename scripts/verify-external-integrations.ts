@@ -84,7 +84,7 @@ async function auditMilestone1Config(): Promise<SectionResult> {
     STORAGE_BACKEND: process.env.STORAGE_BACKEND || 'UNSET (local_dev fallback in dev)',
     ALLOW_LOCAL_STORAGE_FALLBACK: process.env.ALLOW_LOCAL_STORAGE_FALLBACK || 'UNSET',
     GEMINI_API_KEY: present('GEMINI_API_KEY') ? 'SET (redacted)' : 'UNSET',
-    FIREBASE_PROJECT_ID: present('FIREBASE_PROJECT_ID') ? 'SET' : 'UNSET (uses firebase-applet-config.json)',
+    FIREBASE_PROJECT_ID: present('FIREBASE_PROJECT_ID') ? 'SET' : 'UNSET (must be explicitly configured)',
     GOOGLE_APPLICATION_CREDENTIALS: present('GOOGLE_APPLICATION_CREDENTIALS') ? 'SET' : 'UNSET (uses ADC)',
     SQL_HOST: present('SQL_HOST') ? 'SET' : 'UNSET',
     SQL_DB_NAME: present('SQL_DB_NAME') ? 'SET' : 'UNSET',

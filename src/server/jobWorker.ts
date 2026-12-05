@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { applicationDefault } from 'firebase-admin/app';
 import {
   claimNextAvailableProcessingJob,
   claimProcessingJob,
@@ -73,44 +74,124 @@ export class InProcessJobDispatcher implements JobDispatcher {
   }
 }
 
+const CLOUD_TASKS_QUEUE_PATH_RE =
+  /^projects\/([a-z0-9-]+)\/locations\/([a-z0-9-]+)\/queues\/([a-zA-Z0-9_-]+)$/;
+
+async function fetchDefaultGoogleAccessToken(): Promise<string> {
+  const token = await applicationDefault().getAccessToken();
+  if (!token?.access_token) {
+    throw new Error('Failed to acquire Google Cloud OAuth access token for Cloud Tasks API.');
+  }
+  return token.access_token;
+}
+
+export interface CloudTasksDispatcherConfig {
+  queuePath: string;
+  handlerUrl: string;
+  sharedSecret: string;
+  oidcServiceAccountEmail?: string;
+  oidcAudience?: string;
+  accessTokenProvider?: () => Promise<string>;
+  fetchFn?: typeof fetch;
+  apiBaseUrl?: string;
+}
+
 /**
- * External Cloud Tasks / Pub/Sub HTTP push dispatcher.
- * Active only when CLOUD_TASKS_QUEUE_PATH, CLOUD_TASKS_HANDLER_URL, and WORKER_SHARED_SECRET
- * are configured with GCP IAM permissions; never pretends to dispatch if unconfigured.
+ * External Cloud Tasks v2 REST API HTTP push dispatcher.
+ * Enqueues tasks at `POST https://cloudtasks.googleapis.com/v2/{queuePath}/tasks`
+ * targeting `/api/internal/jobs/{jobId}/execute` with shared secret + optional OIDC token.
+ * Fails closed if queuePath, handlerUrl, or sharedSecret is missing or malformed.
  */
 export class CloudTasksHttpJobDispatcher implements JobDispatcher {
   readonly mode = 'cloud_tasks_http' as const;
   readonly queuePath: string;
   readonly handlerUrl: string;
+  readonly oidcServiceAccountEmail?: string;
+  readonly oidcAudience?: string;
   private readonly sharedSecret: string;
+  private readonly accessTokenProvider: () => Promise<string>;
+  private readonly fetchFn: typeof fetch;
+  private readonly apiBaseUrl: string;
 
-  constructor(config: { queuePath: string; handlerUrl: string; sharedSecret: string }) {
-    this.queuePath = config.queuePath;
-    this.handlerUrl = config.handlerUrl;
-    this.sharedSecret = config.sharedSecret;
+  constructor(config: CloudTasksDispatcherConfig) {
+    const queuePath = (config.queuePath ?? '').trim();
+    const handlerUrl = (config.handlerUrl ?? '').trim().replace(/\/+$/, '');
+    const sharedSecret = (config.sharedSecret ?? '').trim();
+    const oidcServiceAccountEmail = (config.oidcServiceAccountEmail ?? '').trim() || undefined;
+    const oidcAudience = (config.oidcAudience ?? '').trim() || undefined;
+
+    if (!CLOUD_TASKS_QUEUE_PATH_RE.test(queuePath)) {
+      throw new Error(
+        'Invalid CLOUD_TASKS_QUEUE_PATH format. Expected projects/<project>/locations/<region>/queues/<queue>.',
+      );
+    }
+    if (!handlerUrl || !/^https?:\/\/[^/\s]+/i.test(handlerUrl)) {
+      throw new Error('CLOUD_TASKS_HANDLER_URL must be a valid HTTP(S) base URL.');
+    }
+    if (process.env.NODE_ENV === 'production' && !handlerUrl.startsWith('https://')) {
+      throw new Error('CLOUD_TASKS_HANDLER_URL must use HTTPS in production.');
+    }
+    if (!sharedSecret) {
+      throw new Error('WORKER_SHARED_SECRET is required when Cloud Tasks dispatching is enabled.');
+    }
+
+    this.queuePath = queuePath;
+    this.handlerUrl = handlerUrl;
+    this.sharedSecret = sharedSecret;
+    this.oidcServiceAccountEmail = oidcServiceAccountEmail;
+    this.oidcAudience = oidcAudience;
+    this.accessTokenProvider = config.accessTokenProvider ?? fetchDefaultGoogleAccessToken;
+    this.fetchFn = config.fetchFn ?? fetch;
+    this.apiBaseUrl = (config.apiBaseUrl ?? 'https://cloudtasks.googleapis.com/v2').replace(/\/+$/, '');
   }
 
   async dispatch(
     payload: JobDispatchPayload,
     _runner: (payload: JobDispatchPayload) => Promise<void>,
   ): Promise<void> {
-    const targetUrl = `${this.handlerUrl.replace(/\/+$/, '')}/api/internal/jobs/${payload.jobId}/execute`;
-    const response = await fetch(targetUrl, {
-      method: 'POST',
+    const targetUrl = `${this.handlerUrl}/api/internal/jobs/${payload.jobId}/execute`;
+    const cloudTasksEndpoint = `${this.apiBaseUrl}/${this.queuePath}/tasks`;
+    const accessToken = await this.accessTokenProvider();
+
+    const taskPayload = {
+      organizationId: payload.organizationId,
+      actorUid: payload.actorUid,
+      actorEmail: payload.actorEmail,
+      isDuplicateHash: Boolean(payload.isDuplicateHash),
+    };
+
+    const httpRequest: Record<string, unknown> = {
+      httpMethod: 'POST',
+      url: targetUrl,
       headers: {
         'Content-Type': 'application/json',
         'X-Worker-Secret': this.sharedSecret,
-        'X-CloudTasks-QueueName': this.queuePath,
       },
-      body: JSON.stringify({
-        organizationId: payload.organizationId,
-        actorUid: payload.actorUid,
-        actorEmail: payload.actorEmail,
-        isDuplicateHash: Boolean(payload.isDuplicateHash),
-      }),
+      body: Buffer.from(JSON.stringify(taskPayload), 'utf8').toString('base64'),
+    };
+
+    if (this.oidcServiceAccountEmail) {
+      httpRequest.oidcToken = {
+        serviceAccountEmail: this.oidcServiceAccountEmail,
+        audience: this.oidcAudience ?? this.handlerUrl,
+      };
+    }
+
+    const task: Record<string, unknown> = { httpRequest };
+    if (payload.delayMs && payload.delayMs > 0) {
+      task.scheduleTime = new Date(Date.now() + payload.delayMs).toISOString();
+    }
+
+    const response = await this.fetchFn(cloudTasksEndpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ task }),
     });
     if (!response.ok) {
-      throw new Error(`Cloud Tasks push dispatch failed with HTTP ${response.status}`);
+      throw new Error(`Cloud Tasks enqueue failed with HTTP ${response.status}`);
     }
   }
 
@@ -420,9 +501,18 @@ export function createConfiguredJobDispatcher(): JobDispatcher {
   const queuePath = (process.env.CLOUD_TASKS_QUEUE_PATH ?? '').trim();
   const handlerUrl = (process.env.CLOUD_TASKS_HANDLER_URL ?? '').trim();
   const sharedSecret = (process.env.WORKER_SHARED_SECRET ?? '').trim();
+  const oidcServiceAccountEmail = (process.env.CLOUD_TASKS_OIDC_SERVICE_ACCOUNT_EMAIL ?? '').trim() || undefined;
+  const oidcAudience = (process.env.CLOUD_TASKS_OIDC_AUDIENCE ?? '').trim() || undefined;
 
-  if (queuePath && handlerUrl && sharedSecret) {
-    return new CloudTasksHttpJobDispatcher({ queuePath, handlerUrl, sharedSecret });
+  const anyCloudTasksConfigured = Boolean(queuePath || handlerUrl || oidcServiceAccountEmail);
+  if (anyCloudTasksConfigured) {
+    return new CloudTasksHttpJobDispatcher({
+      queuePath,
+      handlerUrl,
+      sharedSecret,
+      oidcServiceAccountEmail,
+      oidcAudience,
+    });
   }
 
   return new InProcessJobDispatcher();

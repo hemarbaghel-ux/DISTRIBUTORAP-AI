@@ -13,7 +13,7 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react';
-import { auth, googleAuthProvider } from './lib/firebase.ts';
+import { getFirebaseClientAuth } from './lib/firebase.ts';
 import {
   ApExceptionRecord,
   AuditLogRecord,
@@ -202,7 +202,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    let clientAuth;
+    try {
+      clientAuth = getFirebaseClientAuth().auth;
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Firebase client configuration error.');
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(clientAuth, async (user) => {
       setFirebaseUser(user);
       setAuthError(null);
 
@@ -246,14 +254,16 @@ export default function App() {
   const handleSignIn = async () => {
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleAuthProvider);
+      const { auth: clientAuth, googleAuthProvider } = getFirebaseClientAuth();
+      await signInWithPopup(clientAuth, googleAuthProvider);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Google Sign-In was cancelled or failed.');
     }
   };
 
   const handleSignOut = async () => {
-    await signOut(auth);
+    const { auth: clientAuth } = getFirebaseClientAuth();
+    await signOut(clientAuth);
   };
 
   const handleSwitchOrg = async (orgId: string) => {

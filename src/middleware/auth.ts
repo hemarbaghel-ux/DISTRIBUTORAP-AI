@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { logEvent } from '../server/logger.ts';
 
@@ -35,12 +34,7 @@ const APPROVED_GCP_PROJECTS = new Set(['distributorap-ai']);
 const OUT_OF_SCOPE_LEGACY_PROJECTS = new Set(['chrome-index-0knl3', 'float-ai-82239']);
 
 export function getExpectedFirebaseProjectId(): string {
-  const explicit = (process.env.FIREBASE_PROJECT_ID ?? '').trim();
-  if (process.env.NODE_ENV === 'production') {
-    // Production/staging must explicitly set FIREBASE_PROJECT_ID and never fall back to firebase-applet-config.json.
-    return explicit;
-  }
-  return explicit || (firebaseConfig.projectId || '').trim();
+  return (process.env.FIREBASE_PROJECT_ID ?? '').trim();
 }
 
 export function assertProductionAuthConfiguration(): string {
@@ -68,6 +62,13 @@ export function assertProductionAuthConfiguration(): string {
     throw new AuthVerificationError(
       'AUTH_CONFIG_ERROR',
       'FIREBASE_PROJECT_ID does not match configured EXPECTED_GCP_PROJECT_ID.',
+    );
+  }
+  const clientProject = (process.env.VITE_FIREBASE_PROJECT_ID ?? '').trim();
+  if (clientProject && clientProject !== projectId) {
+    throw new AuthVerificationError(
+      'AUTH_CONFIG_ERROR',
+      'Client VITE_FIREBASE_PROJECT_ID diverges from server FIREBASE_PROJECT_ID.',
     );
   }
   return projectId;

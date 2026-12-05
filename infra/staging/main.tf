@@ -75,6 +75,18 @@ resource "google_storage_bucket_iam_member" "runtime_bucket_objects" {
   member = "serviceAccount:${google_service_account.runtime.email}"
 }
 
+resource "google_storage_bucket_iam_member" "runtime_bucket_metadata" {
+  bucket = google_storage_bucket.documents.name
+  role   = "roles/storage.bucketViewer"
+  member = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+resource "google_service_account_iam_member" "runtime_signed_url_signer" {
+  service_account_id = google_service_account.runtime.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = "serviceAccount:${google_service_account.runtime.email}"
+}
+
 # 3. Cloud SQL PostgreSQL 18 Instance & Database (Enterprise Edition, Option A Built-In Auth)
 resource "google_sql_database_instance" "postgres" {
   name                = "${local.prefix}-pg18"
@@ -193,6 +205,18 @@ resource "google_project_iam_member" "runtime_tasks_enqueuer" {
   project = var.gcp_project_id
   role    = "roles/cloudtasks.enqueuer"
   member  = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+resource "google_project_iam_member" "runtime_firebase_auth_viewer" {
+  project = var.gcp_project_id
+  role    = "roles/firebaseauth.viewer"
+  member  = "serviceAccount:${google_service_account.runtime.email}"
+}
+
+resource "google_service_account_iam_member" "runtime_tasks_oidc_act_as" {
+  service_account_id = google_service_account.runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.runtime.email}"
 }
 
 resource "google_project_iam_member" "migrator_cloudsql" {
@@ -354,6 +378,14 @@ resource "google_cloud_run_v2_service" "api" {
         value = google_cloud_tasks_queue.jobs.id
       }
       env {
+        name  = "CLOUD_TASKS_HANDLER_URL"
+        value = var.cloud_tasks_handler_url
+      }
+      env {
+        name  = "CLOUD_TASKS_OIDC_SERVICE_ACCOUNT_EMAIL"
+        value = google_service_account.runtime.email
+      }
+      env {
         name  = "INCIDENT_RESPONSE_CONTACT"
         value = var.incident_response_contact
       }
@@ -386,4 +418,12 @@ resource "google_cloud_run_v2_service" "api" {
       }
     }
   }
+}
+
+resource "google_cloud_run_v2_service_iam_member" "runtime_tasks_invoker" {
+  project  = var.gcp_project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.api.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.runtime.email}"
 }

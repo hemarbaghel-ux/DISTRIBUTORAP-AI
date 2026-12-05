@@ -102,6 +102,25 @@ export function assertStagingProjectConfiguration(): void {
     observedProjects.push({ source: 'CLOUD_TASKS_QUEUE_PATH', projectId: queueMatch[1] });
   }
 
+  const handlerUrl = (process.env.CLOUD_TASKS_HANDLER_URL ?? '').trim();
+  if (handlerUrl && !/^https:\/\/[^/\s]+/i.test(handlerUrl)) {
+    throw new RuntimeConfigError(
+      'PROJECT_CONFIG_ERROR',
+      'CLOUD_TASKS_HANDLER_URL must be a valid HTTPS URL in staging/production.',
+    );
+  }
+  const oidcEmail = (process.env.CLOUD_TASKS_OIDC_SERVICE_ACCOUNT_EMAIL ?? '').trim();
+  if (oidcEmail) {
+    const saMatch = /^[a-z0-9-]+@([a-z0-9-]+)\.iam\.gserviceaccount\.com$/i.exec(oidcEmail);
+    if (!saMatch) {
+      throw new RuntimeConfigError(
+        'PROJECT_CONFIG_ERROR',
+        'Invalid CLOUD_TASKS_OIDC_SERVICE_ACCOUNT_EMAIL format.',
+      );
+    }
+    observedProjects.push({ source: 'CLOUD_TASKS_OIDC_SERVICE_ACCOUNT_EMAIL', projectId: saMatch[1] });
+  }
+
   for (const item of observedProjects) {
     if (!VALID_GCP_PROJECT_ID_RE.test(item.projectId)) {
       throw new RuntimeConfigError(

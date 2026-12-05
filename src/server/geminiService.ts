@@ -1,4 +1,10 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GenerateContentResponse, GoogleGenAI, Type } from '@google/genai';
+
+export type GeminiGenerateContentFn = (params: {
+  model: string;
+  contents: unknown;
+  config: Record<string, unknown>;
+}) => Promise<GenerateContentResponse>;
 import {
   DocumentType,
   ExtractionRecord,
@@ -603,7 +609,8 @@ EXTRACTION RULES:
 }
 
 async function runSingleModelExtraction(params: {
-  ai: GoogleGenAI;
+  ai: GoogleGenAI | null;
+  generateContentFn?: GeminiGenerateContentFn;
   model: string;
   normalizedMime: string;
   base64Data: string;
@@ -612,6 +619,7 @@ async function runSingleModelExtraction(params: {
   timeoutMs: number;
   totalTimeoutMs: number;
   maxRetries: number;
+  baseDelayMs?: number;
   abortSignal?: AbortSignal;
 }) {
   let attemptsUsed = 0;
@@ -619,7 +627,7 @@ async function runSingleModelExtraction(params: {
     const { result: response, attempts, latencyMs } = await withTimeoutAndRetry(
       ({ attempt, signal }) => {
         attemptsUsed = attempt;
-        return params.ai.models.generateContent({
+        const callParams = {
           model: params.model,
           contents: {
             parts: [
@@ -644,12 +652,17 @@ async function runSingleModelExtraction(params: {
               retryOptions: { attempts: 1 },
             },
           },
-        });
+        };
+        if (params.generateContentFn) {
+          return params.generateContentFn(callParams);
+        }
+        return params.ai!.models.generateContent(callParams);
       },
       {
         timeoutMs: params.timeoutMs,
         totalTimeoutMs: params.totalTimeoutMs,
         maxRetries: params.maxRetries,
+        baseDelayMs: params.baseDelayMs,
         signal: params.abortSignal,
       },
     );
@@ -689,14 +702,17 @@ export async function extractStructuredDocument(
     timeoutMs?: number;
     totalTimeoutMs?: number;
     maxRetries?: number;
+    baseDelayMs?: number;
     abortSignal?: AbortSignal;
     fallbackModel?: string | null;
     /** Explicit model override for controlled A/B benchmarking; defaults strictly to PRIMARY_EXTRACTION_MODEL */
     modelOverride?: string;
+    /** Optional test/harness injection hook for deterministic mocked Gemini responses */
+    generateContentFn?: GeminiGenerateContentFn;
   },
 ): Promise<HardenedExtractionOutcome> {
   const startedAt = Date.now();
-  const ai = createGeminiClient();
+  const ai = options?.generateContentFn ? null : createGeminiClient();
 
   const docTypeLabel =
     documentType === 'invoice'
@@ -723,6 +739,7 @@ export async function extractStructuredDocument(
   try {
     runResult = await runSingleModelExtraction({
       ai,
+      generateContentFn: options?.generateContentFn,
       model: requestedPrimary,
       normalizedMime,
       base64Data,
@@ -731,6 +748,7 @@ export async function extractStructuredDocument(
       timeoutMs,
       totalTimeoutMs,
       maxRetries,
+      baseDelayMs: options?.baseDelayMs,
       abortSignal: options?.abortSignal,
     });
     totalAttempts = runResult.attempts;
@@ -790,6 +808,7 @@ export async function extractStructuredDocument(
       const remainingMs = Math.max(5_000, totalTimeoutMs - (Date.now() - startedAt));
       runResult = await runSingleModelExtraction({
         ai,
+        generateContentFn: options?.generateContentFn,
         model: fallbackModel,
         normalizedMime,
         base64Data,
@@ -798,6 +817,7 @@ export async function extractStructuredDocument(
         timeoutMs: Math.min(timeoutMs, remainingMs),
         totalTimeoutMs: remainingMs,
         maxRetries: 0,
+        baseDelayMs: options?.baseDelayMs,
         abortSignal: options?.abortSignal,
       });
       totalAttempts += runResult.attempts;

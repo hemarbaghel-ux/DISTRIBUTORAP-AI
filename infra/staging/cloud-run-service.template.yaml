@@ -108,6 +108,8 @@ spec:
               value: "projects/distributorap-ai/locations/asia-southeast1/queues/distributorap-staging-jobs"
             - name: CLOUD_TASKS_HANDLER_URL
               value: "<CLOUD_RUN_HTTPS_URL>"
+            - name: CLOUD_TASKS_OIDC_SERVICE_ACCOUNT_EMAIL
+              value: "distributorap-staging-run@distributorap-ai.iam.gserviceaccount.com"
             - name: APPROVED_CLOUD_SQL_BACKEND
               value: "true"
             - name: SHADOW_BACKUP_VERIFIED_AT
